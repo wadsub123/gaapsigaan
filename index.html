@@ -2,59 +2,49 @@
 <html lang="zh-Hant" class="text-[100%]">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="約出街" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>約出街 · 朋友夾時間神器</title>
-
-  <!-- 啟動前即時套用主題與字體縮放，避免畫面閃爍 (FOUC) -->
-  <script>
-    (function () {
-      try {
-        var savedPrefs = JSON.parse(localStorage.getItem('meetup_preferences') || '{}');
-        var theme = savedPrefs.theme || localStorage.getItem('meetup_theme') || 'light';
-        document.documentElement.setAttribute('data-theme', theme);
-        var scale = parseInt(localStorage.getItem('meetup_font_scale') || '100', 10);
-        if (scale >= 80 && scale <= 130) {
-          document.documentElement.style.fontSize = scale + '%';
-        }
-      } catch (e) {}
-    })();
-  </script>
-
   <!-- Google Fonts: Inter & Noto Sans TC -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
-
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- OneSignal SDK -->
+
+  <link rel="manifest" href="./manifest.json">
+
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function(OneSignal) {
       await OneSignal.init({
-        appId: "YOUR_ONESIGNAL_APP_ID",
+        appId: "ce8e1ced-65ea-41bd-8de2-6bff8215216f",
+        safari_web_id: "web.onesignal.auto.162dc776-ab2c-42c2-8206-1135116280d4",
+        notifyButton: {
+          enable: true,
+        },
       });
+
+      const savedUser = localStorage.getItem('currentUser');
+      if (savedUser) {
+        await OneSignal.login(savedUser);
+      }
     });
   </script>
-
+  
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Text', 'Inter', 'Noto Sans TC', 'sans-serif'],
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
           },
           colors: {
             brand: {
               50: '#eef2ff',
               100: '#e0e7ff',
-              400: '#818cf8',
               500: '#6366f1',
               600: '#4f46e5',
               700: '#4338ca',
@@ -62,319 +52,80 @@
           }
         }
       }
-    };
+    }
   </script>
-
   <style>
-    /* ==========================================================================
-       1. Apple 原生級物理彈簧曲線與三段式主題變數系統
-       ========================================================================== */
-    :root {
-      --spring-ease: cubic-bezier(0.32, 0.72, 0, 1);
-      --spring-bounce: cubic-bezier(0.22, 1, 0.36, 1);
-
-      /* 日間模式 (Light - iOS Native Palette) */
-      --bg-outer: #e5e7eb;
-      --bg-app: #f2f2f7;
-      --bg-card: #ffffff;
-      --bg-subtle: #f8fafc;
-      --bg-input: #efeff4;
-      --bg-glass: rgba(242, 242, 247, 0.82);
-      --bg-nav: rgba(255, 255, 255, 0.88);
-      --border-color: rgba(60, 60, 67, 0.12);
-      --text-primary: #1c1c1e;
-      --text-secondary: #48484a;
-      --text-muted: #8e8e93;
-      --accent: #4f46e5;
-      --accent-hover: #4338ca;
-      --accent-soft: rgba(79, 70, 229, 0.10);
-      --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.04), 0 0 1px rgba(0, 0, 0, 0.08);
-      --shadow-shell: 0 20px 50px rgba(0, 0, 0, 0.10);
+    /* 細膩動畫與自訂滾動條 */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-
-    /* 黑暗模式 (Dark - Deep iOS Dark Mode) */
-    [data-theme="dark"] {
-      --bg-outer: #000000;
-      --bg-app: #0b0c0e;
-      --bg-card: #1c1c1e;
-      --bg-subtle: #242426;
-      --bg-input: #2c2c2e;
-      --bg-glass: rgba(18, 19, 22, 0.84);
-      --bg-nav: rgba(28, 28, 30, 0.88);
-      --border-color: rgba(255, 255, 255, 0.11);
-      --text-primary: #f5f5f7;
-      --text-secondary: #d1d1d6;
-      --text-muted: #8e8e93;
-      --accent: #6366f1;
-      --accent-hover: #818cf8;
-      --accent-soft: rgba(99, 102, 241, 0.18);
-      --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.45), 0 0 1px rgba(255, 255, 255, 0.12);
-      --shadow-shell: 0 20px 60px rgba(0, 0, 0, 0.85);
+    @keyframes modalScaleIn {
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
     }
-
-    /* 護眼模式 (Eye Care / Warm Sepia) */
-    [data-theme="eyecare"] {
-      --bg-outer: #e3dac8;
-      --bg-app: #f5f0e6;
-      --bg-card: #faf6ed;
-      --bg-subtle: #efe8d8;
-      --bg-input: #eae0cc;
-      --bg-glass: rgba(245, 240, 230, 0.86);
-      --bg-nav: rgba(250, 246, 237, 0.90);
-      --border-color: rgba(92, 75, 56, 0.15);
-      --text-primary: #3d352e;
-      --text-secondary: #5c5046;
-      --text-muted: #8a7b6d;
-      --accent: #52489c;
-      --accent-hover: #423982;
-      --accent-soft: rgba(82, 72, 156, 0.11);
-      --shadow-card: 0 2px 12px rgba(61, 53, 46, 0.06), 0 0 1px rgba(61, 53, 46, 0.14);
-      --shadow-shell: 0 20px 50px rgba(61, 53, 46, 0.14);
+    .animate-view {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
-
-    /* 無縫主題色彩過渡 */
-    body,
-    #app,
-    .theme-card,
-    .theme-subtle,
-    .theme-input,
-    .theme-glass,
-    .theme-nav {
-      transition:
-        background-color 0.36s var(--spring-ease),
-        color 0.36s var(--spring-ease),
-        border-color 0.36s var(--spring-ease),
-        box-shadow 0.36s var(--spring-ease);
+    .animate-modal {
+      animation: modalScaleIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
-
-    body {
-      background-color: var(--bg-outer);
-      color: var(--text-primary);
+    .tap-scale {
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
     }
-
-    #app {
-      background-color: var(--bg-app);
-      box-shadow: var(--shadow-shell);
-    }
-
-    .theme-card {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-color);
-      box-shadow: var(--shadow-card);
-    }
-
-    .theme-subtle {
-      background-color: var(--bg-subtle);
-      border: 1px solid var(--border-color);
-    }
-
-    .theme-input {
-      background-color: var(--bg-input);
-      color: var(--text-primary);
-      border: 1px solid transparent;
-    }
-
-    .theme-input:focus {
-      background-color: var(--bg-card);
-      border-color: var(--accent);
-      box-shadow: 0 0 0 4px var(--accent-soft);
-    }
-
-    .theme-glass {
-      background-color: var(--bg-glass);
-      border-bottom: 1px solid var(--border-color);
-    }
-
-    .theme-nav {
-      background-color: var(--bg-nav);
-      border-top: 1px solid var(--border-color);
-    }
-
-    .text-t-primary { color: var(--text-primary); }
-    .text-t-secondary { color: var(--text-secondary); }
-    .text-t-muted { color: var(--text-muted); }
-    .border-t-subtle { border-color: var(--border-color); }
-
-    /* ==========================================================================
-       2. iOS Spring 動畫與微互動系統
-       ========================================================================== */
-    @keyframes iosViewEnter {
-      from {
-        opacity: 0;
-        transform: translateY(14px) scale(0.985);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-
-    @keyframes iosSpringPop {
-      from {
-        opacity: 0;
-        transform: translateY(-10px) scale(0.94);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-
-    .animate-ios-view {
-      animation: iosViewEnter 0.42s var(--spring-ease) forwards;
-    }
-
-    .animate-ios-pop {
-      animation: iosSpringPop 0.36s var(--spring-bounce) forwards;
-    }
-
-    /* 按壓微縮回彈 */
-    .tap-spring {
-      transition:
-        transform 0.28s var(--spring-bounce),
-        background-color 0.25s var(--spring-ease),
-        border-color 0.25s var(--spring-ease),
-        opacity 0.25s var(--spring-ease),
-        box-shadow 0.25s var(--spring-ease);
-      will-change: transform;
-    }
-    .tap-spring:active {
+    .tap-scale:active {
       transform: scale(0.96);
     }
-
-    /* iOS Switch 物理彈簧過渡 */
-    .ios-switch {
-      transition: background-color 0.35s var(--spring-ease);
-    }
-    .ios-switch-knob {
-      transition: transform 0.38s var(--spring-bounce);
-      will-change: transform;
-    }
-
-    /* Bottom Sheet (手機) & Scale Modal (桌面) 完整進退場動畫 */
-    .ios-modal-backdrop {
-      background-color: rgba(0, 0, 0, 0);
-      backdrop-filter: blur(0px);
-      -webkit-backdrop-filter: blur(0px);
-      transition:
-        background-color 0.38s var(--spring-ease),
-        backdrop-filter 0.38s var(--spring-ease);
-    }
-    .ios-modal-backdrop.is-open {
-      background-color: rgba(0, 0, 0, 0.46);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-    }
-
-    .ios-modal-panel {
-      background-color: var(--bg-card);
-      color: var(--text-primary);
-      border: 1px solid var(--border-color);
-      opacity: 0;
-      transform: translateY(100%);
-      transition:
-        transform 0.44s var(--spring-ease),
-        opacity 0.32s var(--spring-ease);
-      will-change: transform, opacity;
-    }
-
-    @media (min-width: 640px) {
-      .ios-modal-panel {
-        transform: translateY(16px) scale(0.93);
-      }
-    }
-
-    .ios-modal-backdrop.is-open .ios-modal-panel {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-
-    /* Segmented Control 滑動膠囊 */
-    .segment-pill {
-      background-color: var(--bg-card);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 0 1px rgba(0, 0, 0, 0.06);
-      transition: transform 0.38s var(--spring-ease);
-      will-change: transform;
-    }
-
     /* 隱藏橫向滾動條但保留滑動功能 */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-    /* 安全區域底部適配 */
-    .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0.75rem), 0.75rem); }
-    .pt-safe { padding-top: max(env(safe-area-inset-top, 0.75rem), 0.75rem); }
+    
+    /* 支援安全區域底部 padding */
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 1rem); }
   </style>
 </head>
-<body class="antialiased selection:bg-brand-500/20 selection:text-brand-600 min-h-screen flex justify-center">
+<body class="bg-slate-100 text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-700 min-h-screen flex justify-center">
 
-  <!-- App 主容器 (手機滿版，桌面版置中精緻卡片容器) -->
-  <div id="app" class="w-full max-w-3xl min-h-screen relative flex flex-col overflow-x-hidden">
-
-    <!-- 啟動自動驗證遮罩 (記住登入狀態啟動時顯示) -->
-    <div id="auth-verifying-overlay" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center px-6" style="background-color: var(--bg-app);">
-      <div class="theme-card rounded-3xl p-8 w-full max-w-xs text-center animate-ios-pop">
-        <div id="verifying-avatar" class="w-16 h-16 rounded-2xl bg-brand-600 text-white font-bold text-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-          B
-        </div>
-        <h2 id="verifying-name" class="text-lg font-bold text-t-primary">Benjamin</h2>
-        <div class="flex items-center justify-center gap-2 mt-3 text-xs font-medium text-t-muted">
-          <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-brand-500"></i>
-          <span>正在向雲端驗證登入狀態...</span>
-        </div>
-      </div>
-    </div>
-
+  <!-- App 主容器 (手機滿版，桌面版置中模擬精緻 App 體驗) -->
+  <div id="app" class="w-full max-w-2xl bg-slate-50 min-h-screen shadow-xl relative flex flex-col overflow-x-hidden">
+    
     <!-- 頂部同步狀態浮動提示條 (Sync Status Pill) -->
-    <div id="sync-banner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4" style="transition-timing-function: var(--spring-ease);">
-      <div id="sync-banner-inner" class="flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold shadow-xl backdrop-blur-xl bg-slate-900/85 text-white">
+    <div id="sync-banner" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
+      <div id="sync-banner-inner" class="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium shadow-lg backdrop-blur-md bg-slate-900/85 text-white">
         <span id="sync-icon"></span>
         <span id="sync-text">同步中...</span>
       </div>
     </div>
 
     <!-- 全局 Toast 訊息提示框 (取代 alert) -->
-    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
 
     <!-- ==================== 1. 登入介面 (Login View) ==================== -->
-    <div id="view-login" class="hidden flex-1 flex flex-col justify-center px-5 sm:px-8 py-10 animate-ios-view">
-      <div class="theme-card rounded-3xl p-6 sm:p-8 max-w-lg w-full mx-auto">
-        <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-lg shadow-brand-600/30 mb-5 mx-auto">
+    <div id="view-login" class="hidden flex-1 flex flex-col justify-center px-6 py-10 animate-view">
+      <div class="bg-white rounded-3xl p-7 shadow-sm border border-slate-200/80">
+        <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-500/30 mb-5 mx-auto">
           <i data-lucide="calendar-heart" class="w-7 h-7"></i>
         </div>
-        <h1 class="text-2xl font-bold text-center text-t-primary tracking-tight">約出街 · 夾時間</h1>
-        <p class="text-sm text-t-muted text-center mt-1 mb-7">選擇你的身份，輕鬆同班 Friend 夾期聚會</p>
+        <h1 class="text-2xl font-bold text-center text-slate-900">約出街 · 夾時間</h1>
+        <p class="text-sm text-slate-500 text-center mt-1 mb-7">選擇你的身份，輕鬆同班 Friend 夾期聚會</p>
 
         <!-- 頭像選擇網格 (嚴格按字母順序排列) -->
-        <label class="block text-xs font-bold uppercase tracking-wider text-t-muted mb-3">1. 點選你的名字</label>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">1. 點選你的名字</label>
         <div id="login-user-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 mb-6">
         </div>
 
         <!-- 密碼輸入 -->
-        <label for="login-password" class="block text-xs font-bold uppercase tracking-wider text-t-muted mb-2">2. 輸入密碼 (預設 1234)</label>
-        <div class="relative mb-4">
+        <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">2. 輸入密碼 (預設 1234)</label>
+        <div class="relative mb-6">
           <input type="password" id="login-password" placeholder="請輸入密碼" value=""
-            onkeydown="if(event.key==='Enter') handleLoginSubmit()"
-            class="theme-input w-full px-4 py-3.5 rounded-2xl outline-none transition text-base font-medium tracking-widest" />
-          <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-t-muted hover:text-t-primary p-1.5 tap-spring">
+            class="w-full px-4 py-3.5 rounded-2xl bg-slate-100 border border-transparent focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 outline-none transition text-base font-medium tracking-widest" />
+          <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
             <i data-lucide="eye" class="w-5 h-5"></i>
           </button>
         </div>
 
-        <!-- 記住登入狀態開關 -->
-        <div class="flex items-center justify-between px-1 py-2 mb-6">
-          <div>
-            <span class="text-sm font-semibold text-t-primary block">記住登入狀態</span>
-            <span class="text-[11px] text-t-muted">下次開啟時自動向雲端驗證並登入</span>
-          </div>
-          <button type="button" id="login-remember-toggle" onclick="toggleLoginRememberMe()" role="switch" aria-checked="true"
-            class="ios-switch relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-brand-600 focus:outline-none">
-            <span id="login-remember-knob" class="ios-switch-knob pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md translate-x-5"></span>
-          </button>
-        </div>
-
         <button id="btn-login-submit" onclick="handleLoginSubmit()"
-          class="w-full py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-base shadow-lg shadow-brand-600/25 tap-spring flex items-center justify-center gap-2">
+          class="w-full py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-base shadow-lg shadow-brand-600/25 tap-scale flex items-center justify-center gap-2">
           <span>登入系統</span>
           <i data-lucide="arrow-right" class="w-5 h-5"></i>
         </button>
@@ -382,29 +133,29 @@
     </div>
 
     <!-- ==================== 主應用外殼 (登入後顯示) ==================== -->
-    <div id="main-shell" class="hidden flex-1 flex flex-col pb-28">
-
-      <!-- 頂部毛玻璃 Header -->
-      <header class="sticky top-0 z-30 theme-glass backdrop-blur-xl px-5 py-3.5 pt-safe flex items-center justify-between">
-        <div class="flex items-center gap-3 min-w-0">
-          <button id="btn-header-back" onclick="navigateTo('home')" class="hidden p-2 -ml-2 rounded-2xl hover:bg-black/5 dark:hover:bg-white/10 text-t-primary tap-spring shrink-0">
+    <div id="main-shell" class="hidden flex-1 flex flex-col pb-24">
+      
+      <!-- 頂部 Header -->
+      <header class="sticky top-0 z-30 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/70 px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <button id="btn-header-back" onclick="navigateTo('home')" class="hidden p-2 -ml-2 rounded-xl hover:bg-slate-200/70 text-slate-700 tap-scale">
             <i data-lucide="chevron-left" class="w-6 h-6"></i>
           </button>
-          <div class="min-w-0">
-            <h2 id="header-title" class="text-lg font-bold text-t-primary leading-tight truncate">約出街行程</h2>
-            <p id="header-subtitle" class="text-xs text-t-muted truncate">Hi, Benjamin</p>
+          <div>
+            <h2 id="header-title" class="text-lg font-bold text-slate-900 leading-tight">我的行程</h2>
+            <p id="header-subtitle" class="text-xs text-slate-500">Hi, Alco</p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-2">
           <!-- 手動重新整理同步按鈕 -->
           <button id="btn-manual-sync" onclick="syncFromCloud(true)" title="重新整理雲端資料"
-            class="p-2.5 rounded-2xl theme-card text-t-secondary hover:text-brand-600 tap-spring">
+            class="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-brand-600 hover:border-brand-300 shadow-xs tap-scale">
             <i data-lucide="refresh-cw" class="w-4 h-4"></i>
           </button>
           <!-- 建立新行程按鈕 (+) -->
           <button id="btn-open-create" onclick="openCreateEventModal()"
-            class="px-3.5 py-2.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 tap-spring flex items-center gap-1.5">
+            class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm shadow-brand-600/20 tap-scale flex items-center gap-1.5">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>約出街</span>
           </button>
@@ -412,70 +163,63 @@
       </header>
 
       <!-- ==================== 2. 主頁 (Home View) ==================== -->
-      <main id="view-home" class="flex-1 px-5 pt-5 animate-ios-view">
-        <div id="home-events-list" class="space-y-4">
+      <main id="view-home" class="flex-1 px-5 pt-5 animate-view">
+        <!-- 行程列表容器 -->
+        <div id="home-events-list" class="space-y-3.5">
           <!-- 動態渲染行程卡片 -->
         </div>
       </main>
 
       <!-- ==================== 3. 行程詳情與日曆熱力圖 (Event Detail View) ==================== -->
-      <main id="view-detail" class="hidden flex-1 px-5 pt-4 pb-8 animate-ios-view space-y-5">
-        <!-- 活動資訊摘要卡（包含已成團的 .ics 匯出與提醒快捷列） -->
-        <div id="detail-info-card" class="theme-card rounded-3xl p-5">
-          <!-- 動態渲染 -->
+      <main id="view-detail" class="hidden flex-1 px-5 pt-4 pb-8 animate-view space-y-5">
+        <!-- 活動資訊摘要卡 -->
+        <div id="detail-info-card" class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80">
+          <!-- 動態渲染標題、日期範圍、發起人、成員狀態膠囊 -->
         </div>
 
         <!-- 操作按鈕列：編輯我的時間 -->
         <div class="flex flex-wrap gap-2.5">
           <button onclick="openAvailabilityModal()"
-            class="flex-1 py-3.5 px-4 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-lg shadow-brand-600/20 tap-spring flex items-center justify-center gap-2">
+            class="flex-1 py-3 px-4 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 tap-scale flex items-center justify-center gap-2">
             <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
             <span>編輯我的時間</span>
           </button>
         </div>
 
         <!-- 日曆熱力圖區塊 -->
-        <div class="theme-card rounded-3xl p-4 sm:p-6">
-          <div class="flex items-center justify-between gap-2 mb-3.5">
-            <h3 class="font-bold text-t-primary text-base flex items-center gap-1.5">
+        <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-xs border border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-slate-800 text-base flex items-center gap-1.5">
               <i data-lucide="flame" class="w-4 h-4 text-orange-500"></i>
               <span>大家得閒熱力圖</span>
             </h3>
-            <span class="text-xs text-t-muted">點擊日期查看詳情</span>
+            <span class="text-xs text-slate-400">點擊日期查看詳情</span>
           </div>
 
-          <!-- Apple 風格分段控制器 (Segmented Control)：只看自己 / 重疊人數 / 詳細名單 -->
-          <div class="relative grid grid-cols-3 p-1 rounded-2xl mb-4 select-none" style="background-color: var(--bg-input);">
-            <div id="heatmap-segment-pill"
-              class="segment-pill absolute top-1 bottom-1 left-1 w-[calc(33.333%-0.25rem)] rounded-xl pointer-events-none"
-              style="transform: translateX(100%);"></div>
-            <button type="button" onclick="setHeatmapViewMode('self')" data-hmode="self"
-              class="heatmap-seg-btn relative z-10 py-2 text-xs font-bold text-t-muted transition-colors">
-              只看自己
-            </button>
-            <button type="button" onclick="setHeatmapViewMode('count')" data-hmode="count"
-              class="heatmap-seg-btn relative z-10 py-2 text-xs font-bold text-t-primary transition-colors">
-              重疊人數
-            </button>
-            <button type="button" onclick="setHeatmapViewMode('names')" data-hmode="names"
-              class="heatmap-seg-btn relative z-10 py-2 text-xs font-bold text-t-muted transition-colors">
-              詳細名單
-            </button>
-          </div>
-
-          <!-- 動態圖例說明 -->
-          <div id="heatmap-legend" class="flex flex-wrap items-center gap-2.5 text-[11px] text-t-secondary mb-4 theme-subtle p-2.5 rounded-2xl">
-            <!-- 依檢視模式動態更新 -->
+          <!-- 圖例說明 -->
+          <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 mb-4 bg-slate-50 p-2.5 rounded-xl">
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-emerald-600 inline-block"></i>全員得閒</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-emerald-300 inline-block"></i>多數得閒</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-amber-200 inline-block"></i>一半/部分</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-rose-300 inline-block"></i>較少得閒</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-slate-100 border border-slate-200 inline-block"></i>未填寫</span>
           </div>
 
           <!-- 日曆容器 (可能跨越多個月份) -->
-          <div id="heatmap-calendars-container" class="space-y-6 transition-opacity duration-200">
+          <div id="heatmap-calendars-container" class="space-y-6">
             <!-- 動態渲染月曆格子 -->
           </div>
         </div>
 
+        <!-- 單日成員明細檢視面板 (點擊日曆某一天後更新) -->
+        <div id="day-breakdown-card" class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 transition-all">
+          <div class="text-center py-4 text-sm text-slate-400">
+            👆 點擊上方日曆任意有效日期，查看當天每位朋友的時間狀態
+          </div>
+        </div>
+
         <!-- 發起人專屬控制區 (僅 creator 可見) -->
-        <div id="creator-controls-card" class="hidden bg-slate-900 text-white rounded-3xl p-5 shadow-lg border border-white/10 space-y-3">
+        <div id="creator-controls-card" class="hidden bg-slate-900 text-white rounded-3xl p-5 shadow-md space-y-3">
           <div class="flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-wider">
             <i data-lucide="crown" class="w-4 h-4"></i>
             <span>發起人專屬管理</span>
@@ -483,12 +227,12 @@
           <p class="text-xs text-slate-300">當大家填好時間後，你可以拍板決定最終出街日期，或取消此行程。</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             <button onclick="openDecideModal()"
-              class="py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm tap-spring flex items-center justify-center gap-2">
+              class="py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm tap-scale flex items-center justify-center gap-2">
               <i data-lucide="check-circle-2" class="w-4 h-4"></i>
               <span>決定最終日期</span>
             </button>
             <button onclick="openCancelConfirmModal()"
-              class="py-3 px-4 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-semibold text-sm tap-spring flex items-center justify-center gap-2">
+              class="py-3 px-4 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-semibold text-sm tap-scale flex items-center justify-center gap-2">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
               <span>取消整個行程計劃</span>
             </button>
@@ -497,10 +241,10 @@
       </main>
 
       <!-- ==================== 4. 通知頁面 (Notifications View) ==================== -->
-      <main id="view-notifications" class="hidden flex-1 px-5 pt-5 animate-ios-view">
+      <main id="view-notifications" class="hidden flex-1 px-5 pt-5 animate-view">
         <div class="flex items-center justify-between mb-4">
-          <span class="text-xs font-bold text-t-muted uppercase tracking-wider">最新動態與邀請</span>
-          <button onclick="markAllNotificationsRead()" class="text-xs font-semibold text-brand-600 hover:underline py-1 px-2.5 rounded-xl tap-spring">
+          <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">最新動態與邀請</span>
+          <button onclick="markAllNotificationsRead()" class="text-xs font-medium text-brand-600 hover:text-brand-700 py-1 px-2 rounded-lg hover:bg-brand-50">
             全部標為已讀
           </button>
         </div>
@@ -510,271 +254,146 @@
       </main>
 
       <!-- ==================== 5. 設定頁面 (Settings View) ==================== -->
-      <main id="view-settings" class="hidden flex-1 px-5 pt-5 space-y-4 animate-ios-view">
+      <main id="view-settings" class="hidden flex-1 px-5 pt-5 space-y-4 animate-view">
         <!-- 個人資料卡 -->
-        <div class="theme-card rounded-3xl p-5 flex items-center gap-4">
-          <div id="settings-avatar" class="w-14 h-14 rounded-2xl bg-brand-600 text-white font-bold text-xl flex items-center justify-center shadow-sm shrink-0">
-            B
+        <div class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 flex items-center gap-4">
+          <div id="settings-avatar" class="w-14 h-14 rounded-2xl bg-brand-600 text-white font-bold text-xl flex items-center justify-center shadow-sm">
+            A
           </div>
-          <div class="min-w-0 flex-1">
-            <h3 id="settings-username" class="text-lg font-bold text-t-primary truncate">Benjamin</h3>
-            <p class="text-xs text-t-muted">已連接至雲端 Google Sheets</p>
-          </div>
-        </div>
-
-        <!-- 設定區塊 A：外觀與顯示 -->
-        <div class="theme-card rounded-3xl p-5 space-y-5">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-t-muted">外觀與日曆顯示</h4>
-
-          <!-- 三段式主題切換 -->
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-t-primary text-sm flex items-center gap-2">
-                <i data-lucide="palette" class="w-4 h-4 text-brand-500"></i>
-                <span>介面主題模式</span>
-              </span>
-              <span id="theme-mode-label" class="text-xs font-semibold text-brand-600">日間模式</span>
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" onclick="setAppTheme('light')" data-theme-btn="light"
-                class="theme-choice-btn p-3 rounded-2xl border-2 text-center tap-spring flex flex-col items-center gap-1.5">
-                <i data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
-                <span class="text-xs font-bold">日間模式</span>
-              </button>
-              <button type="button" onclick="setAppTheme('dark')" data-theme-btn="dark"
-                class="theme-choice-btn p-3 rounded-2xl border-2 text-center tap-spring flex flex-col items-center gap-1.5">
-                <i data-lucide="moon" class="w-4 h-4 text-indigo-400"></i>
-                <span class="text-xs font-bold">黑暗模式</span>
-              </button>
-              <button type="button" onclick="setAppTheme('eyecare')" data-theme-btn="eyecare"
-                class="theme-choice-btn p-3 rounded-2xl border-2 text-center tap-spring flex flex-col items-center gap-1.5">
-                <i data-lucide="book-open" class="w-4 h-4 text-amber-700"></i>
-                <span class="text-xs font-bold">護眼模式</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- 自訂每週起始日 -->
-          <div class="pt-4 border-t border-t-subtle flex items-center justify-between gap-3">
-            <div>
-              <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
-                <i data-lucide="calendar-days" class="w-4 h-4 text-emerald-500"></i>
-                <span>每週起始日</span>
-              </h5>
-              <p class="text-xs text-t-muted mt-0.5">調整熱力圖月曆的第一欄星期順序</p>
-            </div>
-            <div class="flex p-1 rounded-xl shrink-0" style="background-color: var(--bg-input);">
-              <button type="button" onclick="setWeekStart('SUN')" id="btn-weekstart-sun"
-                class="px-3 py-1.5 rounded-lg text-xs font-bold tap-spring">星期日</button>
-              <button type="button" onclick="setWeekStart('MON')" id="btn-weekstart-mon"
-                class="px-3 py-1.5 rounded-lg text-xs font-bold tap-spring">星期一</button>
-            </div>
-          </div>
-
-          <!-- 字體大小調整 -->
-          <div class="pt-4 border-t border-t-subtle flex items-center justify-between gap-4">
-            <div>
-              <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
-                <i data-lucide="type" class="w-4 h-4 text-sky-500"></i>
-                <span>全站字體大小調整</span>
-              </h5>
-              <p id="font-scale-label" class="text-xs text-t-muted mt-0.5">目前縮放比例：100%</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <button onclick="adjustFontSize(-10)" class="w-10 h-10 rounded-xl theme-input font-bold tap-spring flex items-center justify-center">
-                A-
-              </button>
-              <button onclick="adjustFontSize(10)" class="w-10 h-10 rounded-xl theme-input font-bold tap-spring flex items-center justify-center">
-                A+
-              </button>
-            </div>
+          <div>
+            <h3 id="settings-username" class="text-lg font-bold text-slate-900">Alco</h3>
+            <p class="text-xs text-slate-500">已連接至雲端 Google Sheets</p>
           </div>
         </div>
 
-        <!-- 設定區塊 B：時間填寫偏好與每週固定範本 -->
-        <div class="theme-card rounded-3xl p-5 space-y-5">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-t-muted">填寫時間效率與自動化</h4>
-
-          <!-- 預設空閒狀態設定 -->
-          <div class="space-y-2.5">
-            <div>
-              <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
-                <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
-                <span>未填寫日期的預設狀態</span>
-              </h5>
-              <p class="text-xs text-t-muted mt-0.5">開啟「編輯我的時間」時，尚未在雲端紀錄的日期將自動套用此狀態</p>
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" onclick="setDefaultAvailStatus('NONE')" data-def-avail="NONE"
-                class="def-avail-btn py-2.5 px-2 rounded-2xl border-2 text-xs font-bold tap-spring">
-                未決定 (空白)
-              </button>
-              <button type="button" onclick="setDefaultAvailStatus('FREE')" data-def-avail="FREE"
-                class="def-avail-btn py-2.5 px-2 rounded-2xl border-2 text-xs font-bold tap-spring">
-                預設得閒
-              </button>
-              <button type="button" onclick="setDefaultAvailStatus('BUSY')" data-def-avail="BUSY"
-                class="def-avail-btn py-2.5 px-2 rounded-2xl border-2 text-xs font-bold tap-spring">
-                預設唔得閒
-              </button>
-            </div>
+        <!-- 設定項 1：自動接受活動邀請 -->
+        <div class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 flex items-center justify-between gap-4">
+          <div>
+            <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+              <span>自動接受活動邀請</span>
+            </h4>
+            <p class="text-xs text-slate-500 mt-1">開啟後，朋友建立新活動邀請你時，將自動加入主頁行程列表無需手動按接受。</p>
           </div>
+          <button id="toggle-auto-accept" onclick="handleToggleAutoAccept()" role="switch" aria-checked="false"
+            class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 ease-in-out focus:outline-none">
+            <span id="toggle-auto-accept-knob" class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+          </button>
+        </div>
 
-          <!-- 每週固定空閒／忙碌範本編輯器 -->
-          <div class="pt-4 border-t border-t-subtle space-y-3">
-            <div>
-              <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
-                <i data-lucide="repeat" class="w-4 h-4 text-brand-500"></i>
-                <span>每週固定時間範本</span>
-              </h5>
-              <p class="text-xs text-t-muted mt-0.5">預先設定週一至週日的固定作息，填寫行程時可一鍵批量套用</p>
-            </div>
-            <div id="weekly-template-editor" class="space-y-2">
-              <!-- 動態渲染週一至週日設定列 -->
-            </div>
+        <!-- 設定項 2：字體大小調整 -->
+        <div class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 flex items-center justify-between gap-4">
+          <div>
+            <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <i data-lucide="type" class="w-4 h-4 text-brand-500"></i>
+              <span>全站字體大小調整</span>
+            </h4>
+            <p id="font-scale-label" class="text-xs text-slate-500 mt-1">目前縮放比例：100%</p>
           </div>
-
-          <!-- 自動接受活動邀請 -->
-          <div class="pt-4 border-t border-t-subtle flex items-center justify-between gap-4">
-            <div>
-              <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
-                <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
-                <span>自動接受活動邀請</span>
-              </h5>
-              <p class="text-xs text-t-muted mt-0.5">開啟後，朋友建立新活動邀請你時，將自動加入主頁行程列表</p>
-            </div>
-            <button id="toggle-auto-accept" onclick="handleToggleAutoAccept()" role="switch" aria-checked="false"
-              class="ios-switch relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 focus:outline-none">
-              <span id="toggle-auto-accept-knob" class="ios-switch-knob pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md translate-x-0"></span>
+          <div class="flex items-center gap-2">
+            <button onclick="adjustFontSize(-10)" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 tap-scale flex items-center justify-center">
+              A-
+            </button>
+            <button onclick="adjustFontSize(10)" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 tap-scale flex items-center justify-center">
+              A+
             </button>
           </div>
         </div>
 
-        <!-- 設定區塊 C：帳號安全與本機快取管理 -->
-        <div class="theme-card rounded-3xl p-5 space-y-5">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-t-muted">帳號安全與本機資料</h4>
-
-          <!-- 記住登入狀態開關 -->
-          <div class="flex items-center justify-between gap-4">
-            <div>
-              <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
-                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
-                <span>記住登入狀態</span>
-              </h5>
-              <p class="text-xs text-t-muted mt-0.5">開啟後下次啟動自動驗證並登入；關閉則每次需手動輸入密碼</p>
-            </div>
-            <button id="settings-remember-toggle" onclick="handleToggleSettingsRememberMe()" role="switch" aria-checked="false"
-              class="ios-switch relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 focus:outline-none">
-              <span id="settings-remember-knob" class="ios-switch-knob pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md translate-x-0"></span>
-            </button>
+        <!-- 設定項 3：更改密碼 -->
+        <div class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 space-y-3">
+          <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <i data-lucide="key-round" class="w-4 h-4 text-emerald-600"></i>
+            <span>更改登入密碼</span>
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input type="password" id="input-old-pw" placeholder="輸入舊密碼"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-brand-500" />
+            <input type="password" id="input-new-pw" placeholder="輸入新密碼"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-100 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-brand-500" />
           </div>
-
-          <!-- 更改密碼 -->
-          <div class="pt-4 border-t border-t-subtle space-y-3">
-            <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
-              <i data-lucide="key-round" class="w-4 h-4 text-emerald-600"></i>
-              <span>更改登入密碼</span>
-            </h5>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input type="password" id="input-old-pw" placeholder="輸入舊密碼"
-                class="theme-input px-3.5 py-2.5 rounded-xl text-sm outline-none" />
-              <input type="password" id="input-new-pw" placeholder="輸入新密碼"
-                class="theme-input px-3.5 py-2.5 rounded-xl text-sm outline-none" />
-            </div>
-            <button onclick="handleChangePassword()"
-              class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold tap-spring">
-              更新密碼
-            </button>
-          </div>
-
-          <!-- 強制重新整理並清除本機快取 -->
-          <div class="pt-4 border-t border-t-subtle space-y-2.5">
-            <button onclick="openClearCacheModal()"
-              class="w-full py-3 rounded-2xl theme-subtle hover:border-brand-400 text-t-primary font-semibold text-sm tap-spring flex items-center justify-center gap-2">
-              <i data-lucide="rotate-cw" class="w-4 h-4 text-brand-500"></i>
-              <span>強制重新整理並清除本機快取</span>
-            </button>
-          </div>
+          <button onclick="handleChangePassword()"
+            class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold tap-scale">
+            更新密碼
+          </button>
         </div>
 
-        <!-- 登出按鈕 -->
+        <!-- 設定項 4：登出按鈕 -->
         <button onclick="handleLogout()"
-          class="w-full py-3.5 rounded-3xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 font-bold text-sm border border-rose-500/25 tap-spring flex items-center justify-center gap-2">
+          class="w-full py-3.5 rounded-3xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-sm border border-rose-200/80 tap-scale flex items-center justify-center gap-2">
           <i data-lucide="log-out" class="w-4 h-4"></i>
           <span>登出目前帳號</span>
         </button>
       </main>
 
-      <!-- ==================== 底部毛玻璃固定導覽列 (Bottom Navigation Bar) ==================== -->
-      <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-3xl theme-nav backdrop-blur-xl px-6 py-2 pb-safe z-30 flex items-center justify-around">
-        <button onclick="navigateTo('home')" id="nav-home" class="nav-btn flex flex-col items-center gap-1 py-1.5 px-6 rounded-2xl text-brand-600 tap-spring">
+      <!-- ==================== 底部固定導覽列 (Bottom Navigation Bar) ==================== -->
+      <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-2xl bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-6 py-2 pb-safe z-30 flex items-center justify-around">
+        <button onclick="navigateTo('home')" id="nav-home" class="nav-btn flex flex-col items-center gap-1 py-1.5 px-5 rounded-2xl text-brand-600 transition">
           <i data-lucide="calendar" class="w-6 h-6"></i>
-          <span class="text-[11px] font-bold">主頁</span>
+          <span class="text-[11px] font-semibold">主頁</span>
         </button>
 
-        <button onclick="navigateTo('notifications')" id="nav-notifications" class="nav-btn relative flex flex-col items-center gap-1 py-1.5 px-6 rounded-2xl text-t-muted hover:text-t-primary tap-spring">
+        <button onclick="navigateTo('notifications')" id="nav-notifications" class="nav-btn relative flex flex-col items-center gap-1 py-1.5 px-5 rounded-2xl text-slate-400 hover:text-slate-600 transition">
           <div class="relative">
             <i data-lucide="bell" class="w-6 h-6"></i>
-            <span id="nav-notif-badge" class="hidden absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-sm">
+            <span id="nav-notif-badge" class="hidden absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
               0
             </span>
           </div>
-          <span class="text-[11px] font-bold">通知</span>
+          <span class="text-[11px] font-semibold">通知</span>
         </button>
 
-        <button onclick="navigateTo('settings')" id="nav-settings" class="nav-btn flex flex-col items-center gap-1 py-1.5 px-6 rounded-2xl text-t-muted hover:text-t-primary tap-spring">
+        <button onclick="navigateTo('settings')" id="nav-settings" class="nav-btn flex flex-col items-center gap-1 py-1.5 px-5 rounded-2xl text-slate-400 hover:text-slate-600 transition">
           <i data-lucide="settings" class="w-6 h-6"></i>
-          <span class="text-[11px] font-bold">設定</span>
+          <span class="text-[11px] font-semibold">設定</span>
         </button>
       </nav>
     </div>
 
     <!-- ==================== MODAL 1：建立新行程 ==================== -->
-    <div id="modal-create-event" onclick="handleBackdropClick(event, 'modal-create-event')"
-      class="ios-modal-backdrop hidden fixed inset-0 z-50 items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="ios-modal-panel w-full max-w-lg rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe shadow-2xl max-h-[92vh] overflow-y-auto">
-        <div class="w-10 h-1.5 rounded-full bg-current opacity-20 mx-auto mb-3 sm:hidden"></div>
+    <div id="modal-create-event" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl animate-modal max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-5">
-          <h3 class="text-lg font-bold text-t-primary">發起新聚會</h3>
-          <button onclick="closeModal('modal-create-event')" class="p-2 rounded-full theme-input text-t-muted hover:text-t-primary tap-spring">
+          <h3 class="text-lg font-bold text-slate-900">發起新聚會</h3>
+          <button onclick="closeModal('modal-create-event')" class="p-2 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
 
         <div class="space-y-4">
           <div>
-            <label class="block text-xs font-bold text-t-muted mb-1.5">活動名稱</label>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5">活動名稱</label>
             <input type="text" id="create-title" placeholder="例如：聖誕派對、長洲兩日一夜..."
-              class="theme-input w-full px-4 py-3 rounded-2xl outline-none text-sm font-medium" />
+              class="w-full px-4 py-3 rounded-2xl bg-slate-100 focus:bg-white border border-transparent focus:border-brand-500 outline-none text-sm font-medium" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-t-muted mb-1.5">開始日期</label>
+              <label class="block text-xs font-semibold text-slate-500 mb-1.5">開始日期</label>
               <input type="date" id="create-start-date"
-                class="theme-input w-full px-3.5 py-3 rounded-2xl outline-none text-sm font-medium" />
+                class="w-full px-3.5 py-3 rounded-2xl bg-slate-100 focus:bg-white border border-transparent focus:border-brand-500 outline-none text-sm font-medium" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-t-muted mb-1.5">結束日期</label>
+              <label class="block text-xs font-semibold text-slate-500 mb-1.5">結束日期</label>
               <input type="date" id="create-end-date"
-                class="theme-input w-full px-3.5 py-3 rounded-2xl outline-none text-sm font-medium" />
+                class="w-full px-3.5 py-3 rounded-2xl bg-slate-100 focus:bg-white border border-transparent focus:border-brand-500 outline-none text-sm font-medium" />
             </div>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-2">
-              <label class="text-xs font-bold text-t-muted">邀請朋友 (可多選)</label>
-              <button type="button" onclick="toggleSelectAllInvitees()" class="text-xs font-bold text-brand-600 hover:underline">
+              <label class="text-xs font-semibold text-slate-500">邀請朋友 (可多選)</label>
+              <button type="button" onclick="toggleSelectAllInvitees()" class="text-xs font-semibold text-brand-600 hover:underline">
                 全選 / 取消全選
               </button>
             </div>
             <div id="create-invitees-grid" class="grid grid-cols-3 gap-2">
-              <!-- 動態渲染除自己以外的朋友 -->
+              <!-- 動態渲染除自己以外的 6 位朋友 -->
             </div>
           </div>
 
           <button onclick="submitCreateEvent()"
-            class="w-full py-3.5 mt-2 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-lg shadow-brand-600/25 tap-spring">
+            class="w-full py-3.5 mt-2 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-lg shadow-brand-600/25 tap-scale">
             建立並發送邀請
           </button>
         </div>
@@ -782,33 +401,25 @@
     </div>
 
     <!-- ==================== MODAL 2：編輯我的時間 ==================== -->
-    <div id="modal-edit-availability" onclick="handleBackdropClick(event, 'modal-edit-availability')"
-      class="ios-modal-backdrop hidden fixed inset-0 z-50 items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="ios-modal-panel w-full max-w-lg rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe shadow-2xl flex flex-col max-h-[92vh]">
-        <div class="w-10 h-1.5 rounded-full bg-current opacity-20 mx-auto mb-3 sm:hidden"></div>
-        <div class="flex items-center justify-between pb-3 border-b border-t-subtle">
-          <div class="min-w-0 pr-2">
-            <h3 class="text-lg font-bold text-t-primary">填寫我的得閒時間</h3>
-            <p id="edit-avail-subtitle" class="text-xs text-t-muted truncate">點選每日狀態，修改後即時同步</p>
+    <div id="modal-edit-availability" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl animate-modal flex flex-col max-h-[90vh]">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">填寫我的得閒時間</h3>
+            <p id="edit-avail-subtitle" class="text-xs text-slate-500">點選每日狀態，修改後即時同步</p>
           </div>
-          <button onclick="closeModal('modal-edit-availability')" class="p-2 rounded-full theme-input text-t-muted hover:text-t-primary tap-spring shrink-0">
+          <button onclick="closeModal('modal-edit-availability')" class="p-2 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
 
-        <!-- 快捷一鍵填寫列（含套用每週固定範本） -->
-        <div class="flex items-center gap-2 py-3 border-b border-t-subtle overflow-x-auto no-scrollbar">
-          <button type="button" onclick="applyWeeklyTemplateToDraft()"
-            class="px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0 tap-spring flex items-center gap-1.5 shadow-xs">
-            <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
-            <span>套用每週固定範本</span>
-          </button>
-          <button type="button" onclick="batchSetMyAvailability('FREE')"
-            class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 text-xs font-bold shrink-0 tap-spring">
+        <!-- 快捷一鍵填寫列 -->
+        <div class="flex items-center gap-2 py-3 border-b border-slate-100 overflow-x-auto no-scrollbar">
+          <span class="text-xs text-slate-400 shrink-0">全部設為：</span>
+          <button onclick="batchSetMyAvailability('FREE')" class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold shrink-0 tap-scale">
             全部全日得閒
           </button>
-          <button type="button" onclick="batchSetMyAvailability('BUSY')"
-            class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 border border-rose-500/30 text-xs font-bold shrink-0 tap-spring">
+          <button onclick="batchSetMyAvailability('BUSY')" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold shrink-0 tap-scale">
             全部唔得閒
           </button>
         </div>
@@ -818,62 +429,24 @@
           <!-- 動態渲染範圍內的每一天 -->
         </div>
 
-        <div class="pt-3 border-t border-t-subtle">
+        <div class="pt-3 border-t border-slate-100">
           <button onclick="saveMyAvailability()"
-            class="w-full py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-lg shadow-brand-600/25 tap-spring">
+            class="w-full py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-lg shadow-brand-600/25 tap-scale">
             儲存並同步至雲端
           </button>
         </div>
       </div>
     </div>
 
-    <!-- ==================== MODAL 3：點擊日曆日期之單日詳情彈窗 (Bottom Sheet / Modal) ==================== -->
-    <div id="modal-day-detail" onclick="handleBackdropClick(event, 'modal-day-detail')"
-      class="ios-modal-backdrop hidden fixed inset-0 z-50 items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="ios-modal-panel w-full max-w-lg rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe shadow-2xl flex flex-col max-h-[88vh]">
-        <div class="w-10 h-1.5 rounded-full bg-current opacity-20 mx-auto mb-3 sm:hidden"></div>
-        <div class="flex items-center justify-between pb-3.5 border-b border-t-subtle">
+    <!-- ==================== MODAL 3：發起人決定最終日期 ==================== -->
+    <div id="modal-decide-dates" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl animate-modal flex flex-col max-h-[88vh]">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
           <div>
-            <div class="flex items-center gap-2">
-              <h3 id="day-modal-title" class="text-lg font-bold text-t-primary">2026-12-25 (週五)</h3>
-              <span id="day-modal-decided-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-600 text-[11px] font-bold">★ 已拍板日期</span>
-            </div>
-            <p id="day-modal-subtitle" class="text-xs text-t-muted mt-0.5">共有 0/0 位參與者得閒</p>
+            <h3 class="text-lg font-bold text-slate-900">拍板決定最終日期</h3>
+            <p class="text-xs text-slate-500">可勾選一日或多於一日作為最終活動日期</p>
           </div>
-          <button onclick="closeModal('modal-day-detail')" class="p-2 rounded-full theme-input text-t-muted hover:text-t-primary tap-spring">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-
-        <div id="day-modal-body" class="flex-1 overflow-y-auto py-4 space-y-4">
-          <!-- 動態渲染分類名單：全日得閒 / 部分得閒 / 唔得閒 / 未填寫 -->
-        </div>
-
-        <div class="pt-3 border-t border-t-subtle flex gap-2.5">
-          <button onclick="closeModal('modal-day-detail'); openAvailabilityModal();"
-            class="flex-1 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm tap-spring flex items-center justify-center gap-1.5">
-            <i data-lucide="edit-3" class="w-4 h-4"></i>
-            <span>修改我的時間</span>
-          </button>
-          <button onclick="closeModal('modal-day-detail')"
-            class="px-5 py-3 rounded-2xl theme-input text-t-secondary font-bold text-xs sm:text-sm tap-spring">
-            關閉
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ==================== MODAL 4：發起人決定最終日期 ==================== -->
-    <div id="modal-decide-dates" onclick="handleBackdropClick(event, 'modal-decide-dates')"
-      class="ios-modal-backdrop hidden fixed inset-0 z-50 items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="ios-modal-panel w-full max-w-lg rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe shadow-2xl flex flex-col max-h-[88vh]">
-        <div class="w-10 h-1.5 rounded-full bg-current opacity-20 mx-auto mb-3 sm:hidden"></div>
-        <div class="flex items-center justify-between pb-3 border-b border-t-subtle">
-          <div>
-            <h3 class="text-lg font-bold text-t-primary">拍板決定最終日期</h3>
-            <p class="text-xs text-t-muted">可勾選一日或多於一日作為最終活動日期</p>
-          </div>
-          <button onclick="closeModal('modal-decide-dates')" class="p-2 rounded-full theme-input text-t-muted hover:text-t-primary tap-spring">
+          <button onclick="closeModal('modal-decide-dates')" class="p-2 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
@@ -882,64 +455,33 @@
           <!-- 動態渲染日期選項與得閒人數統計 -->
         </div>
 
-        <div class="pt-3 border-t border-t-subtle">
+        <div class="pt-3 border-t border-slate-100">
           <button onclick="submitDecideDates()"
-            class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/25 tap-spring">
+            class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/25 tap-scale">
             確認最終日期並通知大家
           </button>
         </div>
       </div>
     </div>
 
-    <!-- ==================== MODAL 5：二次確認取消行程防誤觸彈窗 ==================== -->
-    <div id="modal-cancel-confirm" onclick="handleBackdropClick(event, 'modal-cancel-confirm')"
-      class="ios-modal-backdrop hidden fixed inset-0 z-50 items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="ios-modal-panel w-full max-w-sm rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe shadow-2xl text-center">
-        <div class="w-10 h-1.5 rounded-full bg-current opacity-20 mx-auto mb-3 sm:hidden"></div>
-        <div class="w-12 h-12 rounded-full bg-rose-500/15 text-rose-600 flex items-center justify-center mx-auto mb-4">
+    <!-- ==================== MODAL 4：二次確認取消行程防誤觸彈窗 ==================== -->
+    <div id="modal-cancel-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-5">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl animate-modal text-center">
+        <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
           <i data-lucide="alert-triangle" class="w-6 h-6"></i>
         </div>
-        <h3 class="text-lg font-bold text-t-primary">確定要取消整個行程？</h3>
-        <p class="text-xs text-t-muted mt-2 leading-relaxed">
+        <h3 class="text-lg font-bold text-slate-900">確定要取消整個行程？</h3>
+        <p class="text-xs text-slate-500 mt-2 leading-relaxed">
           取消後，此活動將會從所有朋友的主頁移除，並向所有已受邀成員發送取消通知。此操作無法復原。
         </p>
         <div class="grid grid-cols-2 gap-3 mt-6">
           <button onclick="closeModal('modal-cancel-confirm')"
-            class="py-3 rounded-2xl theme-input text-t-secondary font-semibold text-sm tap-spring">
+            class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm tap-scale">
             再諗諗
           </button>
           <button onclick="confirmCancelEvent()"
-            class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-md shadow-rose-600/20 tap-spring">
+            class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-md shadow-rose-600/20 tap-scale">
             確定取消
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ==================== MODAL 6：清除本機快取確認彈窗 ==================== -->
-    <div id="modal-clear-cache" onclick="handleBackdropClick(event, 'modal-clear-cache')"
-      class="ios-modal-backdrop hidden fixed inset-0 z-50 items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="ios-modal-panel w-full max-w-sm rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe shadow-2xl text-center">
-        <div class="w-10 h-1.5 rounded-full bg-current opacity-20 mx-auto mb-3 sm:hidden"></div>
-        <div class="w-12 h-12 rounded-full bg-brand-500/15 text-brand-600 flex items-center justify-center mx-auto mb-4">
-          <i data-lucide="refresh-ccw" class="w-6 h-6"></i>
-        </div>
-        <h3 class="text-lg font-bold text-t-primary">清除快取並強制同步？</h3>
-        <p class="text-xs text-t-muted mt-2 leading-relaxed">
-          這將會清除本機儲存的活動與日程快取資料（保留你的登入狀態與個人偏好），並立即從雲端 Google Sheets 重新拉取最新數據。
-        </p>
-        <div class="space-y-2.5 mt-6">
-          <button onclick="executeForceClearCache(false)"
-            class="w-full py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md shadow-brand-600/20 tap-spring">
-            清除活動快取並重新載入
-          </button>
-          <button onclick="executeForceClearCache(true)"
-            class="w-full py-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 font-semibold text-xs tap-spring">
-            同時重置個人偏好設定（主題、範本）
-          </button>
-          <button onclick="closeModal('modal-clear-cache')"
-            class="w-full py-2.5 rounded-2xl theme-input text-t-secondary font-semibold text-xs tap-spring">
-            取消
           </button>
         </div>
       </div>
@@ -950,11 +492,11 @@
   <!-- ==================== JAVASCRIPT 邏輯核心 ==================== -->
   <script>
     // =========================================================================
-    // Google Apps Script Web App URL (完整保留現有通訊協議)
+    // 請在此填入你部署 Google Apps Script 後取得的 Web App URL
     // =========================================================================
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhfy2HYCul_3GxGm-oUIaRlKwXBxrDAoZejiz5ezmE5jLXA4VG1y7ZIjw8_1iMWur2/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzb3Ifeoe5CaipyW8nDn3vDBAuRH-lQWuO6Qv2tSz6ydsHWuXG9wWUgmKoMYCVWe2qF/exec";
 
-    // 預設成員（嚴格按字母順序排列）
+    // 7 位預設成員（嚴格按字母順序排列）
     const ALL_USERS = ['Alco', 'Ceci', 'Felix', 'Lily', 'Ming', 'Wallace', 'Wing'];
     const USER_COLORS = {
       Alco: 'bg-indigo-500',
@@ -966,232 +508,43 @@
       Wing: 'bg-rose-500'
     };
 
-    // 預設偏好設定結構
-    function getDefaultPreferences() {
-      return {
-        theme: 'light',             // 'light' | 'dark' | 'eyecare'
-        defaultAvailStatus: 'NONE', // 'NONE' | 'FREE' | 'BUSY'
-        weekStart: 'SUN',           // 'SUN' | 'MON'
-        weeklyTemplate: {
-          1: { status: 'NONE', time_note: '' },
-          2: { status: 'NONE', time_note: '' },
-          3: { status: 'NONE', time_note: '' },
-          4: { status: 'NONE', time_note: '' },
-          5: { status: 'NONE', time_note: '' },
-          6: { status: 'NONE', time_note: '' },
-          0: { status: 'NONE', time_note: '' }
-        }
-      };
-    }
-
     // 全域應用程式狀態 (State)
     let state = {
-      currentUser: null,            // { username, auto_accept }
-      sessionPassword: '',          // 當前登入工作階段密碼（供切換記住登入狀態或更新密碼使用）
-      rememberMe: true,             // 記住登入狀態旗標
+      currentUser: null,       // { username, auto_accept }
       selectedLoginUser: ALL_USERS[0],
-      currentView: 'home',          // 'home' | 'detail' | 'notifications' | 'settings'
+      currentView: 'home',     // 'home' | 'detail' | 'notifications' | 'settings'
       selectedEventId: null,
       selectedHeatmapDate: null,
-      heatmapViewMode: 'count',     // 'self' | 'count' | 'names'
       events: [],
       participants: [],
       availability: [],
       notifications: [],
-      draftAvailability: {},        // { 'YYYY-MM-DD': { status, time_note, isDefaultApplied } }
+      draftAvailability: {},   // 編輯時間彈窗的暫存 { 'YYYY-MM-DD': { status, time_note } }
       draftDecidedDates: new Set(),
-      fontScale: 100,
-      preferences: getDefaultPreferences(),
-      eventReminders: {}            // { [event_id]: true }
+      fontScale: 100
     };
 
-    // ==================== 1. 初始化與啟動驗證機制 ====================
-    document.addEventListener('DOMContentLoaded', async () => {
+    // ==================== 初始化與本地持久化 ====================
+    document.addEventListener('DOMContentLoaded', () => {
       initFontScale();
-      loadPreferences();
-      loadReminders();
-      initModalSwipeGestures();
-      initKeyboardShortcuts();
-
-      // 讀取上次登入使用者名稱作為預設選中頭像
-      const lastUser = localStorage.getItem('meetup_last_user');
-      if (lastUser && ALL_USERS.includes(lastUser)) {
-        state.selectedLoginUser = lastUser;
-      } else {
-        state.selectedLoginUser = ALL_USERS[0];
-      }
-
-      // 讀取儲存的登入驗證資訊
-      const savedAuth = getSavedAuth();
-      state.rememberMe = savedAuth ? Boolean(savedAuth.remember_me) : true;
-      updateLoginRememberUI();
       renderLoginUserGrid();
       lucide.createIcons();
 
-      // 啟動驗證邏輯：
-      // 若「記住登入狀態」為開啟且有儲存密碼，必須先向後端 action:'login' 驗證是否有效
-      if (savedAuth && savedAuth.remember_me && savedAuth.username && savedAuth.password) {
-        if (ALL_USERS.includes(savedAuth.username)) {
-          state.selectedLoginUser = savedAuth.username;
-          renderLoginUserGrid();
+      // 檢查 localStorage 是否有已登入的使用者
+      const savedUser = localStorage.getItem('meetup_user');
+      if (savedUser) {
+        try {
+          state.currentUser = JSON.parse(savedUser);
+          enterAppShell();
+          syncFromCloud(false);
+        } catch (e) {
+          localStorage.removeItem('meetup_user');
+          showLoginView();
         }
-        await verifySavedLoginOnStartup(savedAuth);
       } else {
-        // 若未開啟記住登入狀態，清除任何殘留自動登入狀態並停留在登入畫面
-        clearStoredAuthCredentials(false);
         showLoginView();
       }
     });
-
-    function getSavedAuth() {
-      try {
-        const raw = localStorage.getItem('meetup_auth');
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      return null;
-    }
-
-    function persistAuthState(username, password, rememberMe) {
-      localStorage.setItem('meetup_last_user', username);
-      if (rememberMe && password) {
-        localStorage.setItem('meetup_auth', JSON.stringify({
-          username,
-          password,
-          remember_me: true
-        }));
-      } else {
-        localStorage.setItem('meetup_auth', JSON.stringify({
-          username,
-          password: '',
-          remember_me: false
-        }));
-      }
-    }
-
-    function clearStoredAuthCredentials(keepLastUser = true) {
-      const prev = getSavedAuth();
-      if (keepLastUser && prev && prev.username) {
-        localStorage.setItem('meetup_last_user', prev.username);
-      }
-      localStorage.removeItem('meetup_auth');
-      localStorage.removeItem('meetup_user');
-    }
-
-    async function verifySavedLoginOnStartup(savedAuth) {
-      const overlay = document.getElementById('auth-verifying-overlay');
-      const avatarEl = document.getElementById('verifying-avatar');
-      const nameEl = document.getElementById('verifying-name');
-
-      avatarEl.textContent = savedAuth.username[0] || '?';
-      avatarEl.className = `w-16 h-16 rounded-2xl ${USER_COLORS[savedAuth.username] || 'bg-brand-600'} text-white font-bold text-2xl flex items-center justify-center mx-auto mb-4 shadow-lg`;
-      nameEl.textContent = savedAuth.username;
-      overlay.classList.remove('hidden');
-      lucide.createIcons();
-
-      try {
-        const res = await callApi({
-          action: 'login',
-          username: savedAuth.username,
-          password: savedAuth.password
-        }, false, true); // silentError = true，由我們統一顯示驗證失敗提示
-
-        state.currentUser = res.user;
-        state.sessionPassword = savedAuth.password;
-        state.rememberMe = true;
-        persistAuthState(res.user.username, savedAuth.password, true);
-
-        bindOneSignalUser(res.user.username);
-        applyCloudData(res);
-        overlay.classList.add('hidden');
-        enterAppShell();
-      } catch (err) {
-        // 密碼已被更改或驗證失敗 -> 清除登入狀態並退回登入畫面
-        clearStoredAuthCredentials(true);
-        state.currentUser = null;
-        state.sessionPassword = '';
-        state.rememberMe = false;
-        updateLoginRememberUI();
-        overlay.classList.add('hidden');
-        showLoginView();
-        showToast('登入憑證已過期或密碼已變更，請重新輸入密碼登入', 'error');
-      }
-    }
-
-    function bindOneSignalUser(username) {
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          await OneSignal.login(username);
-        } catch (e) {}
-      });
-    }
-
-    // ==================== 偏好設定、主題與字體管理 ====================
-    function loadPreferences() {
-      try {
-        const raw = localStorage.getItem('meetup_preferences');
-        const defaults = getDefaultPreferences();
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          state.preferences = {
-            ...defaults,
-            ...parsed,
-            weeklyTemplate: {
-              ...defaults.weeklyTemplate,
-              ...(parsed.weeklyTemplate || {})
-            }
-          };
-        } else {
-          const legacyTheme = localStorage.getItem('meetup_theme');
-          if (legacyTheme) defaults.theme = legacyTheme;
-          state.preferences = defaults;
-        }
-      } catch (e) {
-        state.preferences = getDefaultPreferences();
-      }
-      applyThemeToDOM(state.preferences.theme);
-    }
-
-    function savePreferences() {
-      localStorage.setItem('meetup_preferences', JSON.stringify(state.preferences));
-      localStorage.setItem('meetup_theme', state.preferences.theme);
-    }
-
-    function setAppTheme(themeName) {
-      state.preferences.theme = themeName;
-      savePreferences();
-      applyThemeToDOM(themeName);
-      updateSettingsUI();
-      if (state.currentView === 'detail') {
-        renderDetailView();
-      }
-    }
-
-    function applyThemeToDOM(themeName) {
-      document.documentElement.setAttribute('data-theme', themeName);
-      const metaTheme = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-      if (metaTheme) {
-        metaTheme.setAttribute('content', themeName === 'dark' ? 'black-translucent' : 'default');
-      }
-    }
-
-    function setWeekStart(startDay) {
-      state.preferences.weekStart = startDay;
-      savePreferences();
-      updateSettingsUI();
-      if (state.currentView === 'detail') {
-        renderDetailView();
-      }
-      showToast(`每週起始日已設為${startDay === 'MON' ? '星期一' : '星期日'}`, 'info');
-    }
-
-    function setDefaultAvailStatus(status) {
-      state.preferences.defaultAvailStatus = status;
-      savePreferences();
-      updateSettingsUI();
-      const map = { NONE: '未決定 (空白)', FREE: '預設得閒', BUSY: '預設唔得閒' };
-      showToast(`未填寫日期預設狀態：${map[status]}`, 'info');
-    }
 
     function initFontScale() {
       const savedScale = parseInt(localStorage.getItem('meetup_font_scale') || '100', 10);
@@ -1213,20 +566,8 @@
       if (label) label.textContent = `目前縮放比例：${state.fontScale}%`;
     }
 
-    function loadReminders() {
-      try {
-        state.eventReminders = JSON.parse(localStorage.getItem('meetup_event_reminders') || '{}');
-      } catch (e) {
-        state.eventReminders = {};
-      }
-    }
-
-    function saveReminders() {
-      localStorage.setItem('meetup_event_reminders', JSON.stringify(state.eventReminders));
-    }
-
-    // ==================== API 通訊核心 (保留 text/plain 避開 CORS 預檢) ====================
-    async function callApi(payload, showSyncPill = true, silentError = false) {
+    // ==================== API 通訊核心 (使用 text/plain 避開 CORS 預檢) ====================
+    async function callApi(payload, showSyncPill = true) {
       if (!SCRIPT_URL || SCRIPT_URL.includes("你的_APPS_SCRIPT")) {
         showToast("請先在 index.html 中設定正確的 SCRIPT_URL！", "error");
         throw new Error("SCRIPT_URL 未設定");
@@ -1257,9 +598,7 @@
       } catch (err) {
         console.error('API Error:', err);
         if (showSyncPill) setSyncStatus('error', '連線失敗');
-        if (!silentError) {
-          showToast(err.message || '網路連線失敗，請檢查網絡或稍後再試', 'error');
-        }
+        showToast(err.message || '網路連線失敗，請檢查網絡或稍後再試', 'error');
         throw err;
       }
     }
@@ -1277,17 +616,17 @@
       textEl.textContent = text;
 
       if (status === 'syncing') {
-        inner.className = 'flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold shadow-xl backdrop-blur-xl bg-slate-900/90 text-white';
+        inner.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium shadow-lg backdrop-blur-md bg-slate-900/85 text-white';
         iconEl.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>`;
       } else if (status === 'saved') {
-        inner.className = 'flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold shadow-xl backdrop-blur-xl bg-emerald-600/95 text-white';
+        inner.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium shadow-lg backdrop-blur-md bg-emerald-600/95 text-white';
         iconEl.innerHTML = `<i data-lucide="cloud-check" class="w-3.5 h-3.5"></i>`;
         syncBannerTimer = setTimeout(() => {
           banner.classList.add('opacity-0', '-translate-y-4');
           banner.classList.remove('opacity-100', 'translate-y-0');
         }, 2000);
       } else if (status === 'error') {
-        inner.className = 'flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold shadow-xl backdrop-blur-xl bg-rose-600/95 text-white';
+        inner.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium shadow-lg backdrop-blur-md bg-rose-600/95 text-white';
         iconEl.innerHTML = `<i data-lucide="wifi-off" class="w-3.5 h-3.5"></i>`;
         syncBannerTimer = setTimeout(() => {
           banner.classList.add('opacity-0', '-translate-y-4');
@@ -1301,27 +640,26 @@
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
       const colors = {
-        info: 'bg-slate-900/95 text-white border border-white/10',
-        success: 'bg-emerald-600/95 text-white border border-emerald-400/20',
-        error: 'bg-rose-600/95 text-white border border-rose-400/20'
+        info: 'bg-slate-800 text-white',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white'
       };
-      toast.className = `${colors[type] || colors.info} backdrop-blur-xl px-4 py-3 rounded-2xl shadow-2xl text-xs font-semibold flex items-center justify-between gap-2 animate-ios-pop pointer-events-auto`;
+      toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-medium flex items-center justify-between gap-2 animate-modal pointer-events-auto`;
       toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
       container.appendChild(toast);
 
       setTimeout(() => {
         toast.style.opacity = '0';
-        toast.style.transform = 'translateY(-10px) scale(0.95)';
-        toast.style.transition = 'all 0.3s cubic-bezier(0.32, 0.72, 0, 1)';
-        setTimeout(() => toast.remove(), 300);
+        toast.style.transform = 'translateY(-8px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
       }, 3200);
     }
 
-    // ==================== 2. 登入與登出邏輯 ====================
+    // ==================== 1. 登入與登出邏輯 ====================
     function showLoginView() {
       document.getElementById('view-login').classList.remove('hidden');
       document.getElementById('main-shell').classList.add('hidden');
-      updateLoginRememberUI();
     }
 
     function enterAppShell() {
@@ -1337,16 +675,15 @@
         const isSelected = state.selectedLoginUser === user;
         return `
           <button type="button" onclick="selectLoginUser('${user}')"
-            class="flex flex-col items-center p-2.5 rounded-2xl border-2 tap-spring ${
+            class="flex flex-col items-center p-2.5 rounded-2xl border-2 transition tap-scale ${
               isSelected
-                ? 'border-brand-600 shadow-xs'
-                : 'border-transparent theme-subtle hover:opacity-90'
-            }"
-            style="${isSelected ? 'background-color: var(--accent-soft);' : ''}">
+                ? 'border-brand-600 bg-brand-50/70 shadow-xs'
+                : 'border-slate-100 bg-slate-50 hover:bg-slate-100'
+            }">
             <div class="w-10 h-10 rounded-full ${USER_COLORS[user]} text-white font-bold text-sm flex items-center justify-center mb-1.5 shadow-xs">
               ${user[0]}
             </div>
-            <span class="text-xs font-bold truncate max-w-full ${isSelected ? 'text-brand-600' : 'text-t-primary'}">${user}</span>
+            <span class="text-xs font-semibold ${isSelected ? 'text-brand-700' : 'text-slate-700'}">${user}</span>
           </button>
         `;
       }).join('');
@@ -1355,30 +692,6 @@
     function selectLoginUser(user) {
       state.selectedLoginUser = user;
       renderLoginUserGrid();
-    }
-
-    function toggleLoginRememberMe() {
-      state.rememberMe = !state.rememberMe;
-      updateLoginRememberUI();
-    }
-
-    function updateLoginRememberUI() {
-      const btn = document.getElementById('login-remember-toggle');
-      const knob = document.getElementById('login-remember-knob');
-      if (!btn || !knob) return;
-      if (state.rememberMe) {
-        btn.classList.remove('bg-slate-300');
-        btn.classList.add('bg-brand-600');
-        btn.setAttribute('aria-checked', 'true');
-        knob.classList.remove('translate-x-0');
-        knob.classList.add('translate-x-5');
-      } else {
-        btn.classList.remove('bg-brand-600');
-        btn.classList.add('bg-slate-300');
-        btn.setAttribute('aria-checked', 'false');
-        knob.classList.remove('translate-x-5');
-        knob.classList.add('translate-x-0');
-      }
     }
 
     function togglePasswordVisibility(inputId, btn) {
@@ -1408,11 +721,7 @@
         }, true);
 
         state.currentUser = res.user;
-        state.sessionPassword = password;
-        persistAuthState(res.user.username, password, state.rememberMe);
-        document.getElementById('login-password').value = '';
-
-        bindOneSignalUser(res.user.username);
+        localStorage.setItem('meetup_user', JSON.stringify(res.user));
         applyCloudData(res);
         enterAppShell();
         showToast(`歡迎回來，${res.user.username}！`, 'success');
@@ -1425,28 +734,12 @@
     }
 
     function handleLogout() {
-      const lastUsername = state.currentUser ? state.currentUser.username : state.selectedLoginUser;
-      clearStoredAuthCredentials(false);
-      localStorage.setItem('meetup_last_user', lastUsername);
-      localStorage.removeItem('meetup_cloud_cache');
-
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          await OneSignal.logout();
-        } catch (e) {}
-      });
-
+      localStorage.removeItem('meetup_user');
       state.currentUser = null;
-      state.sessionPassword = '';
-      state.rememberMe = false;
-      state.selectedLoginUser = lastUsername;
       state.events = [];
       state.participants = [];
       state.availability = [];
       state.notifications = [];
-
-      renderLoginUserGrid();
       showLoginView();
       showToast('已登出帳號', 'info');
     }
@@ -1467,11 +760,9 @@
 
         if (res.user) {
           state.currentUser = res.user;
+          localStorage.setItem('meetup_user', JSON.stringify(res.user));
         }
         applyCloudData(res);
-        if (manual) {
-          showToast('已同步最新雲端資料', 'success');
-        }
       } catch (e) {
         // 錯誤處理
       } finally {
@@ -1487,20 +778,10 @@
       if (data.availability) state.availability = data.availability;
       if (data.notifications) state.notifications = data.notifications;
 
-      // 儲存活動快取以供清除快取功能管理
-      try {
-        localStorage.setItem('meetup_cloud_cache', JSON.stringify({
-          synced_at: Date.now(),
-          events: state.events,
-          participants: state.participants,
-          availability: state.availability,
-          notifications: state.notifications
-        }));
-      } catch (e) {}
-
       updateNotificationBadge();
       updateSettingsUI();
 
+      // 依據目前所在頁面重新渲染
       if (state.currentView === 'home') renderHomeView();
       if (state.currentView === 'detail') renderDetailView();
       if (state.currentView === 'notifications') renderNotificationsView();
@@ -1514,15 +795,15 @@
         state.selectedHeatmapDate = null;
       }
 
+      // 隱藏所有主視圖
       ['view-home', 'view-detail', 'view-notifications', 'view-settings'].forEach(id => {
-        const el = document.getElementById(id);
-        el.classList.add('hidden');
-        el.classList.remove('animate-ios-view');
+        document.getElementById(id).classList.add('hidden');
       });
 
+      // 更新底部導覽高亮
       document.querySelectorAll('.nav-btn').forEach(btn => {
         btn.classList.remove('text-brand-600');
-        btn.classList.add('text-t-muted');
+        btn.classList.add('text-slate-400');
       });
 
       const backBtn = document.getElementById('btn-header-back');
@@ -1534,23 +815,14 @@
       createBtn.classList.remove('hidden');
       subEl.textContent = `Hi, ${state.currentUser?.username || ''}`;
 
-      const targetMap = {
-        home: 'view-home',
-        detail: 'view-detail',
-        notifications: 'view-notifications',
-        settings: 'view-settings'
-      };
-      const targetEl = document.getElementById(targetMap[view]);
-      targetEl.classList.remove('hidden');
-      void targetEl.offsetWidth;
-      targetEl.classList.add('animate-ios-view');
-
       if (view === 'home') {
-        document.getElementById('nav-home').classList.replace('text-t-muted', 'text-brand-600');
+        document.getElementById('view-home').classList.remove('hidden');
+        document.getElementById('nav-home').classList.replace('text-slate-400', 'text-brand-600');
         titleEl.textContent = '約出街行程';
         renderHomeView();
       } else if (view === 'detail') {
-        document.getElementById('nav-home').classList.replace('text-t-muted', 'text-brand-600');
+        document.getElementById('view-detail').classList.remove('hidden');
+        document.getElementById('nav-home').classList.replace('text-slate-400', 'text-brand-600');
         backBtn.classList.remove('hidden');
         createBtn.classList.add('hidden');
         const evt = state.events.find(e => e.event_id === state.selectedEventId);
@@ -1558,12 +830,14 @@
         subEl.textContent = evt ? `${evt.start_date} 至 ${evt.end_date}` : '';
         renderDetailView();
       } else if (view === 'notifications') {
-        document.getElementById('nav-notifications').classList.replace('text-t-muted', 'text-brand-600');
+        document.getElementById('view-notifications').classList.remove('hidden');
+        document.getElementById('nav-notifications').classList.replace('text-slate-400', 'text-brand-600');
         createBtn.classList.add('hidden');
         titleEl.textContent = '通知中心';
         renderNotificationsView();
       } else if (view === 'settings') {
-        document.getElementById('nav-settings').classList.replace('text-t-muted', 'text-brand-600');
+        document.getElementById('view-settings').classList.remove('hidden');
+        document.getElementById('nav-settings').classList.replace('text-slate-400', 'text-brand-600');
         createBtn.classList.add('hidden');
         titleEl.textContent = '個人設定';
         updateSettingsUI();
@@ -1572,11 +846,12 @@
       lucide.createIcons();
     }
 
-    // ==================== 3. 主頁 (Home View) 渲染 ====================
+    // ==================== 2. 主頁 (Home View) 渲染 ====================
     function renderHomeView() {
       const container = document.getElementById('home-events-list');
       const username = state.currentUser.username;
 
+      // 篩選：目前使用者已加入 (ACCEPTED) 且狀態為 ACTIVE 或 DECIDED
       const myAcceptedEventIds = new Set(
         state.participants
           .filter(p => p.username === username && p.invite_status === 'ACCEPTED')
@@ -1590,11 +865,11 @@
       if (visibleEvents.length === 0) {
         container.innerHTML = `
           <div class="text-center py-20 px-6">
-            <div class="w-16 h-16 rounded-3xl theme-card text-t-muted flex items-center justify-center mx-auto mb-4">
+            <div class="w-16 h-16 rounded-3xl bg-slate-200/60 text-slate-400 flex items-center justify-center mx-auto mb-4">
               <i data-lucide="calendar-off" class="w-8 h-8"></i>
             </div>
-            <p class="text-sm font-bold text-t-secondary">暫時未有已加入的出街行程</p>
-            <p class="text-xs text-t-muted mt-1">點擊右上角「+ 約出街」發起第一個聚會吧！</p>
+            <p class="text-sm font-medium text-slate-500">暫時未有已加入的出街行程</p>
+            <p class="text-xs text-slate-400 mt-1">點擊右上角「+ 約出街」發起第一個聚會吧！</p>
           </div>
         `;
         lucide.createIcons();
@@ -1604,60 +879,41 @@
       container.innerHTML = visibleEvents.map(evt => {
         const evtParts = state.participants.filter(p => p.event_id === evt.event_id && p.invite_status === 'ACCEPTED');
         const isDecided = evt.status === 'DECIDED' && evt.decided_dates && evt.decided_dates.length > 0;
-        const hasReminder = Boolean(state.eventReminders[evt.event_id]);
 
         return `
           <div onclick="navigateTo('detail', '${evt.event_id}')"
-            class="theme-card rounded-3xl p-5 hover:border-brand-500/50 cursor-pointer tap-spring">
+            class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200/80 hover:border-brand-300 transition cursor-pointer tap-scale">
             <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
+              <div>
                 <div class="flex items-center gap-2 flex-wrap">
-                  <h3 class="text-base font-bold text-t-primary">${escapeHtml(evt.title)}</h3>
+                  <h3 class="text-base font-bold text-slate-900">${escapeHtml(evt.title)}</h3>
                   ${isDecided
-                    ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600">已拍板定案</span>`
-                    : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/15 text-brand-600">夾時間中</span>`
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">已拍板定案</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand-50 text-brand-600">夾時間中</span>`
                   }
                 </div>
-                <p class="text-xs text-t-muted mt-1.5 flex items-center gap-1.5">
-                  <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>
+                <p class="text-xs text-slate-500 mt-1.5 flex items-center gap-1.5">
+                  <i data-lucide="calendar-range" class="w-3.5 h-3.5 text-slate-400"></i>
                   <span>${evt.start_date} 至 ${evt.end_date}</span>
                 </p>
               </div>
-              <div class="w-8 h-8 rounded-full theme-input text-t-muted flex items-center justify-center shrink-0">
+              <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
               </div>
             </div>
 
             ${isDecided ? `
-              <div class="mt-3 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2.5">
-                <div class="flex items-center gap-2 text-xs text-emerald-600 font-bold">
-                  <i data-lucide="party-popper" class="w-4 h-4 shrink-0"></i>
-                  <span>最終日期：${evt.decided_dates.join('、')}</span>
-                </div>
-                <div class="flex items-center gap-2 pt-0.5" onclick="event.stopPropagation()">
-                  <button type="button" onclick="exportEventToICS('${evt.event_id}')"
-                    class="flex-1 py-1.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold tap-spring flex items-center justify-center gap-1.5">
-                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
-                    <span>匯出 .ics 日曆</span>
-                  </button>
-                  <button type="button" onclick="toggleEventReminder('${evt.event_id}')"
-                    class="py-1.5 px-3 rounded-xl text-[11px] font-bold tap-spring flex items-center justify-center gap-1 border ${
-                      hasReminder
-                        ? 'bg-amber-500/15 text-amber-600 border-amber-500/30'
-                        : 'theme-card text-t-secondary'
-                    }">
-                    <i data-lucide="${hasReminder ? 'bell-ring' : 'bell'}" class="w-3.5 h-3.5"></i>
-                    <span>${hasReminder ? '已設提醒' : '開啟提醒'}</span>
-                  </button>
-                </div>
+              <div class="mt-3 p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center gap-2 text-xs text-emerald-800 font-semibold">
+                <i data-lucide="party-popper" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                <span>最終日期：${evt.decided_dates.join('、')}</span>
               </div>
             ` : ''}
 
-            <div class="mt-4 pt-3 border-t border-t-subtle flex items-center justify-between">
-              <span class="text-xs text-t-muted">發起人：<strong class="text-t-secondary">${evt.creator}</strong></span>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <span class="text-xs text-slate-400">發起人：<strong class="text-slate-600">${evt.creator}</strong></span>
               <div class="flex -space-x-1.5">
                 ${evtParts.map(p => `
-                  <div title="${p.username}" class="w-6 h-6 rounded-full ${USER_COLORS[p.username] || 'bg-slate-500'} text-white text-[10px] font-bold flex items-center justify-center ring-2" style="--tw-ring-color: var(--bg-card);">
+                  <div title="${p.username}" class="w-6 h-6 rounded-full ${USER_COLORS[p.username] || 'bg-slate-500'} text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
                     ${p.username[0]}
                   </div>
                 `).join('')}
@@ -1673,22 +929,24 @@
     // ==================== 建立新行程 Modal 邏輯 ====================
     function openCreateEventModal() {
       document.getElementById('create-title').value = '';
-
+      
+      // 預設今天與 14 天後
       const today = new Date();
       const twoWeeksLater = new Date(today.getTime() + 14 * 86400000);
       document.getElementById('create-start-date').value = formatDateYMD(today);
       document.getElementById('create-end-date').value = formatDateYMD(twoWeeksLater);
 
+      // 渲染除自己以外的 6 位成員
       const others = ALL_USERS.filter(u => u !== state.currentUser.username);
       const grid = document.getElementById('create-invitees-grid');
       grid.innerHTML = others.map(user => `
         <label class="cursor-pointer select-none">
           <input type="checkbox" name="invitee" value="${user}" checked class="peer hidden" />
-          <div class="p-2.5 rounded-2xl border-2 border-transparent theme-subtle peer-checked:border-brand-600 flex items-center gap-2 tap-spring">
+          <div class="p-2.5 rounded-2xl border-2 border-slate-100 bg-slate-50 peer-checked:border-brand-600 peer-checked:bg-brand-50/70 flex items-center gap-2 transition">
             <div class="w-7 h-7 rounded-full ${USER_COLORS[user]} text-white text-xs font-bold flex items-center justify-center shrink-0">
               ${user[0]}
             </div>
-            <span class="text-xs font-bold text-t-primary truncate">${user}</span>
+            <span class="text-xs font-semibold text-slate-700 truncate">${user}</span>
           </div>
         </label>
       `).join('');
@@ -1723,6 +981,7 @@
 
       closeModal('modal-create-event');
 
+      // 樂觀 UI 更新 (Optimistic UI)
       const tempId = 'TEMP_' + Date.now();
       const optimisticEvent = {
         event_id: tempId,
@@ -1751,42 +1010,13 @@
         applyCloudData(res);
         showToast('行程已建立並發送邀請！', 'success');
       } catch (e) {
+        // 失敗回滾
         state.events = state.events.filter(ev => ev.event_id !== tempId);
         renderHomeView();
       }
     }
 
-    // ==================== 4. 行程詳情與日曆熱力圖升級 ====================
-    function setHeatmapViewMode(mode) {
-      state.heatmapViewMode = mode;
-      const pill = document.getElementById('heatmap-segment-pill');
-      const offsetMap = { self: '0%', count: '100%', names: '200%' };
-      if (pill) {
-        pill.style.transform = `translateX(${offsetMap[mode] || '100%'})`;
-      }
-
-      document.querySelectorAll('.heatmap-seg-btn').forEach(btn => {
-        if (btn.dataset.hmode === mode) {
-          btn.classList.remove('text-t-muted');
-          btn.classList.add('text-t-primary');
-        } else {
-          btn.classList.remove('text-t-primary');
-          btn.classList.add('text-t-muted');
-        }
-      });
-
-      const calContainer = document.getElementById('heatmap-calendars-container');
-      if (calContainer) {
-        calContainer.style.opacity = '0.35';
-        requestAnimationFrame(() => {
-          renderDetailView();
-          calContainer.style.opacity = '1';
-        });
-      } else {
-        renderDetailView();
-      }
-    }
-
+    // ==================== 3. 行程詳情與日曆熱力圖 (Detail View) ====================
     function renderDetailView() {
       const evt = state.events.find(e => e.event_id === state.selectedEventId);
       if (!evt || evt.status === 'CANCELLED') {
@@ -1799,70 +1029,51 @@
       const pendingParts = evtParts.filter(p => p.invite_status === 'PENDING');
       const declinedParts = evtParts.filter(p => p.invite_status === 'DECLINED');
       const isDecided = evt.status === 'DECIDED' && evt.decided_dates && evt.decided_dates.length > 0;
-      const hasReminder = Boolean(state.eventReminders[evt.event_id]);
 
       // 1. 渲染資訊摘要卡
       document.getElementById('detail-info-card').innerHTML = `
         <div class="flex items-center justify-between gap-2 mb-3">
-          <span class="text-xs font-medium text-t-muted">發起人：<strong class="text-t-primary">${evt.creator}</strong></span>
+          <span class="text-xs font-medium text-slate-400">發起人：<strong class="text-slate-700">${evt.creator}</strong></span>
           ${isDecided
-            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600">已決定日期</span>`
-            : `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-500/15 text-brand-600">收集時間中</span>`
+            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">已決定日期</span>`
+            : `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-600">收集時間中</span>`
           }
         </div>
 
         ${isDecided ? `
-          <div class="mb-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-3">
-            <div class="text-emerald-600 text-xs font-bold flex items-center gap-2">
-              <i data-lucide="calendar-check" class="w-4 h-4 shrink-0"></i>
-              <span>最終活動日期：${evt.decided_dates.join('、')}</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="exportEventToICS('${evt.event_id}')"
-                class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold tap-spring flex items-center justify-center gap-1.5 shadow-xs">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                <span>匯出 .ics 日曆</span>
-              </button>
-              <button type="button" onclick="toggleEventReminder('${evt.event_id}')"
-                class="py-2.5 px-3 rounded-xl text-xs font-bold tap-spring flex items-center justify-center gap-1.5 border ${
-                  hasReminder
-                    ? 'bg-amber-500/15 text-amber-600 border-amber-500/35'
-                    : 'theme-card text-t-primary'
-                }">
-                <i data-lucide="${hasReminder ? 'bell-ring' : 'bell'}" class="w-3.5 h-3.5"></i>
-                <span>${hasReminder ? '已開啟提醒 ✓' : '開啟活動提醒'}</span>
-              </button>
-            </div>
+          <div class="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+            <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <span>最終活動日期：${evt.decided_dates.join('、')}</span>
           </div>
         ` : ''}
 
         <div class="space-y-2 text-xs">
           <div class="flex items-start gap-2">
-            <span class="text-t-muted shrink-0 mt-0.5">已加入 (${acceptedParts.length})：</span>
+            <span class="text-slate-400 shrink-0 mt-0.5">已加入 (${acceptedParts.length})：</span>
             <div class="flex flex-wrap gap-1.5">
-              ${acceptedParts.map(p => `<span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 font-bold">${p.username}</span>`).join('')}
+              ${acceptedParts.map(p => `<span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 font-semibold">${p.username}</span>`).join('')}
             </div>
           </div>
           ${pendingParts.length > 0 ? `
             <div class="flex items-start gap-2">
-              <span class="text-t-muted shrink-0 mt-0.5">待回覆 (${pendingParts.length})：</span>
+              <span class="text-slate-400 shrink-0 mt-0.5">待回覆 (${pendingParts.length})：</span>
               <div class="flex flex-wrap gap-1.5">
-                ${pendingParts.map(p => `<span class="px-2 py-0.5 rounded-lg theme-input text-t-secondary font-medium">${p.username}</span>`).join('')}
+                ${pendingParts.map(p => `<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 font-medium">${p.username}</span>`).join('')}
               </div>
             </div>
           ` : ''}
           ${declinedParts.length > 0 ? `
             <div class="flex items-start gap-2">
-              <span class="text-t-muted shrink-0 mt-0.5">唔得閒 (${declinedParts.length})：</span>
+              <span class="text-slate-400 shrink-0 mt-0.5">唔得閒 (${declinedParts.length})：</span>
               <div class="flex flex-wrap gap-1.5">
-                ${declinedParts.map(p => `<span class="px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-500 line-through">${p.username}</span>`).join('')}
+                ${declinedParts.map(p => `<span class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-500 line-through">${p.username}</span>`).join('')}
               </div>
             </div>
           ` : ''}
         </div>
       `;
 
-      // 2. 發起人控制區
+      // 2. 顯示或隱藏發起人控制區
       const creatorCard = document.getElementById('creator-controls-card');
       if (evt.creator === state.currentUser.username) {
         creatorCard.classList.remove('hidden');
@@ -1870,102 +1081,42 @@
         creatorCard.classList.add('hidden');
       }
 
-      // 3. 渲染熱力圖圖例與月曆
-      renderHeatmapLegend();
+      // 3. 渲染日曆熱力圖
       renderHeatmapCalendars(evt, acceptedParts.map(p => p.username));
-      lucide.createIcons();
-    }
 
-    function renderHeatmapLegend() {
-      const legendEl = document.getElementById('heatmap-legend');
-      if (!legendEl) return;
-
-      if (state.heatmapViewMode === 'self') {
-        legendEl.innerHTML = `
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-emerald-500 inline-block"></i>全日得閒</span>
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-amber-400 inline-block"></i>部分得閒</span>
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-rose-500 inline-block"></i>唔得閒</span>
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded border border-t-subtle inline-block" style="background:var(--bg-input)"></i>未填寫</span>
-        `;
-      } else if (state.heatmapViewMode === 'names') {
-        legendEl.innerHTML = `
-          <span class="flex items-center gap-1"><span class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-600 font-bold">綠標</span>全日得閒</span>
-          <span class="flex items-center gap-1"><span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-600 font-bold">橙標</span>部分得閒</span>
-          <span class="text-t-muted">· 點擊日期看完整名單</span>
-        `;
+      // 4. 若已有選取某日，刷新單日明細
+      if (state.selectedHeatmapDate) {
+        renderDayBreakdown(state.selectedHeatmapDate);
       } else {
-        legendEl.innerHTML = `
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-emerald-600 inline-block"></i>全員得閒</span>
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-emerald-300 inline-block"></i>多數得閒</span>
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-amber-200 inline-block"></i>一半/部分</span>
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-rose-300 inline-block"></i>較少得閒</span>
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded border border-t-subtle inline-block" style="background:var(--bg-input)"></i>未填寫</span>
+        document.getElementById('day-breakdown-card').innerHTML = `
+          <div class="text-center py-4 text-sm text-slate-400">
+            👆 點擊上方日曆任意有效日期，查看當天每位朋友的時間狀態
+          </div>
         `;
       }
-    }
 
-    function getThemeHeatmapStyle(level) {
-      const theme = state.preferences.theme || 'light';
-      const palettes = {
-        light: {
-          UNSET: 'bg-slate-100 text-slate-700 border border-slate-200/80',
-          FULL_FREE: 'bg-emerald-600 text-white shadow-xs',
-          HIGH_FREE: 'bg-emerald-400 text-emerald-950',
-          MID_FREE: 'bg-emerald-200 text-emerald-900',
-          LOW_FREE: 'bg-amber-200 text-amber-900',
-          VERY_LOW: 'bg-rose-200 text-rose-900',
-          ALL_BUSY: 'bg-rose-400 text-white',
-          SELF_PARTIAL: 'bg-amber-400 text-amber-950'
-        },
-        dark: {
-          UNSET: 'bg-[#2C2C2E] text-zinc-300 border border-white/10',
-          FULL_FREE: 'bg-emerald-600/90 text-emerald-50 border border-emerald-400/30 shadow-xs',
-          HIGH_FREE: 'bg-emerald-500/45 text-emerald-100 border border-emerald-400/25',
-          MID_FREE: 'bg-emerald-500/25 text-emerald-200 border border-emerald-500/20',
-          LOW_FREE: 'bg-amber-500/30 text-amber-200 border border-amber-400/25',
-          VERY_LOW: 'bg-rose-500/25 text-rose-200 border border-rose-400/20',
-          ALL_BUSY: 'bg-rose-600/45 text-rose-100 border border-rose-500/30',
-          SELF_PARTIAL: 'bg-amber-500/45 text-amber-100 border border-amber-400/30'
-        },
-        eyecare: {
-          UNSET: 'bg-[#EFE8D8] text-[#4A4036] border border-[#DFD5C0]',
-          FULL_FREE: 'bg-[#2E7D5B] text-[#FAF6ED] shadow-xs',
-          HIGH_FREE: 'bg-[#68B08B] text-[#1E3A2B]',
-          MID_FREE: 'bg-[#A8D5BA] text-[#264232]',
-          LOW_FREE: 'bg-[#E8C988] text-[#4A3815]',
-          VERY_LOW: 'bg-[#E5B3AA] text-[#4F231C]',
-          ALL_BUSY: 'bg-[#C46B62] text-[#FAF6ED]',
-          SELF_PARTIAL: 'bg-[#E5BC68] text-[#3D2E10]'
-        }
-      };
-      return (palettes[theme] || palettes.light)[level];
+      lucide.createIcons();
     }
 
     function renderHeatmapCalendars(evt, acceptedUsernames) {
       const container = document.getElementById('heatmap-calendars-container');
       const totalAccepted = acceptedUsernames.length || 1;
-      const evtAvail = state.availability.filter(
-        a => a.event_id === evt.event_id && acceptedUsernames.includes(a.username)
-      );
-      const myUsername = state.currentUser.username;
-      const mode = state.heatmapViewMode;
+      const evtAvail = state.availability.filter(a => a.event_id === evt.event_id && acceptedUsernames.includes(a.username));
 
+      // 找出涵蓋的月份列表 (YYYY-MM)
       const months = getMonthsBetween(evt.start_date, evt.end_date);
-      const isMonStart = state.preferences.weekStart === 'MON';
-      const weekHeaders = isMonStart
-        ? ['一', '二', '三', '四', '五', '六', '日']
-        : ['日', '一', '二', '三', '四', '五', '六'];
+      const weekHeaders = ['日', '一', '二', '三', '四', '五', '六'];
 
       container.innerHTML = months.map(ym => {
         const [year, month] = ym.split('-').map(Number);
         const firstDayOfMonth = new Date(year, month - 1, 1);
         const daysInMonth = new Date(year, month, 0).getDate();
-        const rawWeekday = firstDayOfMonth.getDay(); // 0 (Sun) ~ 6 (Sat)
-        const startOffset = isMonStart ? (rawWeekday + 6) % 7 : rawWeekday;
+        const startWeekday = firstDayOfMonth.getDay(); // 0 (日) ~ 6 (六)
 
         let cellsHtml = '';
-        for (let i = 0; i < startOffset; i++) {
-          cellsHtml += `<div class="${mode === 'names' ? 'min-h-[82px]' : 'aspect-square'}"></div>`;
+        // 前置空白格
+        for (let i = 0; i < startWeekday; i++) {
+          cellsHtml += `<div class="aspect-square"></div>`;
         }
 
         for (let day = 1; day <= daysInMonth; day++) {
@@ -1974,118 +1125,59 @@
 
           if (!isInRange) {
             cellsHtml += `
-              <div class="${mode === 'names' ? 'min-h-[82px]' : 'aspect-square'} rounded-2xl opacity-35 text-t-muted flex flex-col items-center justify-center text-xs select-none" style="background-color: var(--bg-subtle);">
+              <div class="aspect-square rounded-xl bg-slate-50/70 text-slate-300 flex flex-col items-center justify-center text-xs select-none">
                 <span>${day}</span>
               </div>
             `;
             continue;
           }
 
+          // 計算該日得閒比例與顏色
           const dayRecords = evtAvail.filter(a => a.date === dateStr);
-          const freeRecords = dayRecords.filter(r => r.status === 'FREE');
-          const partialRecords = dayRecords.filter(r => r.status === 'PARTIAL');
-          const freeCount = freeRecords.length;
-          const partialCount = partialRecords.length;
+          const freeCount = dayRecords.filter(r => r.status === 'FREE').length;
+          const partialCount = dayRecords.filter(r => r.status === 'PARTIAL').length;
+          const busyCount = dayRecords.filter(r => r.status === 'BUSY').length;
           const availTotal = freeCount + partialCount;
-          const isDecidedDay = evt.decided_dates && evt.decided_dates.includes(dateStr);
 
-          // 決定色彩等級
-          let bgClass = getThemeHeatmapStyle('UNSET');
-          if (mode === 'self') {
-            const myRec = dayRecords.find(r => r.username === myUsername);
-            if (myRec) {
-              if (myRec.status === 'FREE') bgClass = getThemeHeatmapStyle('FULL_FREE');
-              else if (myRec.status === 'PARTIAL') bgClass = getThemeHeatmapStyle('SELF_PARTIAL');
-              else if (myRec.status === 'BUSY') bgClass = getThemeHeatmapStyle('ALL_BUSY');
-            }
-          } else if (dayRecords.length > 0) {
+          // 熱力圖動態顏色演算法
+          let bgClass = 'bg-slate-100 text-slate-700 border border-slate-200/80'; // 無人填寫
+          if (dayRecords.length > 0) {
             const scoreRatio = (freeCount * 1.0 + partialCount * 0.65) / totalAccepted;
             if (freeCount === totalAccepted && totalAccepted > 0) {
-              bgClass = getThemeHeatmapStyle('FULL_FREE');
+              bgClass = 'bg-emerald-600 text-white shadow-xs';
             } else if (scoreRatio >= 0.75) {
-              bgClass = getThemeHeatmapStyle('HIGH_FREE');
+              bgClass = 'bg-emerald-400 text-emerald-950';
             } else if (scoreRatio >= 0.5) {
-              bgClass = getThemeHeatmapStyle('MID_FREE');
+              bgClass = 'bg-emerald-200 text-emerald-900';
             } else if (scoreRatio >= 0.25) {
-              bgClass = getThemeHeatmapStyle('LOW_FREE');
+              bgClass = 'bg-amber-200 text-amber-900';
             } else if (availTotal > 0) {
-              bgClass = getThemeHeatmapStyle('VERY_LOW');
+              bgClass = 'bg-rose-200 text-rose-900';
             } else {
-              bgClass = getThemeHeatmapStyle('ALL_BUSY');
+              bgClass = 'bg-rose-400 text-white';
             }
           }
 
-          // 視圖模式 3：詳細名單 (names)
-          if (mode === 'names') {
-            const availPeople = [
-              ...freeRecords.map(r => ({ username: r.username, type: 'FREE' })),
-              ...partialRecords.map(r => ({ username: r.username, type: 'PARTIAL' }))
-            ];
-            const visiblePills = availPeople.slice(0, 4);
-            const extraCount = availPeople.length - visiblePills.length;
+          const isSelected = state.selectedHeatmapDate === dateStr;
+          const isDecidedDay = evt.decided_dates && evt.decided_dates.includes(dateStr);
 
-            cellsHtml += `
-              <button type="button" onclick="openDayDetailModal('${dateStr}')"
-                class="min-h-[84px] sm:min-h-[96px] rounded-2xl ${bgClass} ${isDecidedDay ? 'ring-2 ring-amber-400' : ''} flex flex-col items-stretch justify-start p-1.5 tap-spring relative text-left overflow-hidden">
-                ${isDecidedDay ? `<span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black flex items-center justify-center shadow-xs">★</span>` : ''}
-                <div class="flex items-center justify-between w-full mb-1">
-                  <span class="text-xs font-extrabold leading-none">${day}</span>
-                  <span class="text-[9px] font-bold opacity-80 leading-none">${dayRecords.length === 0 ? '' : `${availTotal}/${totalAccepted}`}</span>
-                </div>
-                <div class="flex flex-col gap-0.5 w-full">
-                  ${visiblePills.map(p => `
-                    <span class="block truncate px-1 py-0.5 rounded text-[9px] font-bold leading-tight ${
-                      p.type === 'FREE'
-                        ? 'bg-white/85 text-emerald-900'
-                        : 'bg-amber-100/95 text-amber-950'
-                    }">
-                      ${escapeHtml(p.username)}${p.type === 'PARTIAL' ? '*' : ''}
-                    </span>
-                  `).join('')}
-                  ${extraCount > 0 ? `<span class="text-[9px] font-bold opacity-85 pl-0.5">+${extraCount}人</span>` : ''}
-                </div>
-              </button>
-            `;
-          } else if (mode === 'self') {
-            // 視圖模式 1：只看自己 (self)
-            const myRec = dayRecords.find(r => r.username === myUsername);
-            let subLabel = '-';
-            if (myRec) {
-              if (myRec.status === 'FREE') subLabel = '得閒';
-              else if (myRec.status === 'PARTIAL') subLabel = myRec.time_note ? myRec.time_note.slice(0, 5) : '部分';
-              else if (myRec.status === 'BUSY') subLabel = '唔得';
-            }
-
-            cellsHtml += `
-              <button type="button" onclick="openDayDetailModal('${dateStr}')"
-                class="aspect-square rounded-2xl ${bgClass} ${isDecidedDay ? 'ring-2 ring-amber-400' : ''} flex flex-col items-center justify-center p-0.5 tap-spring relative">
-                ${isDecidedDay ? `<span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black flex items-center justify-center shadow-xs">★</span>` : ''}
-                <span class="text-xs sm:text-sm font-bold leading-none">${day}</span>
-                <span class="text-[9px] sm:text-[10px] font-bold mt-1 opacity-95 leading-none truncate max-w-[92%]">
-                  ${escapeHtml(subLabel)}
-                </span>
-              </button>
-            `;
-          } else {
-            // 視圖模式 2：重疊人數 (count - 預設)
-            cellsHtml += `
-              <button type="button" onclick="openDayDetailModal('${dateStr}')"
-                class="aspect-square rounded-2xl ${bgClass} ${isDecidedDay ? 'ring-2 ring-amber-400' : ''} flex flex-col items-center justify-center p-0.5 tap-spring relative">
-                ${isDecidedDay ? `<span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black flex items-center justify-center shadow-xs">★</span>` : ''}
-                <span class="text-xs sm:text-sm font-bold leading-none">${day}</span>
-                <span class="text-[9px] sm:text-[10px] font-semibold mt-1 opacity-90 leading-none">
-                  ${dayRecords.length === 0 ? '-' : `${availTotal}/${totalAccepted}`}
-                </span>
-              </button>
-            `;
-          }
+          cellsHtml += `
+            <button type="button" onclick="selectHeatmapDate('${dateStr}')"
+              class="aspect-square rounded-xl ${bgClass} ${isSelected ? 'ring-2 ring-brand-600 ring-offset-2 scale-105 z-10' : ''} ${isDecidedDay ? 'ring-2 ring-amber-400' : ''} flex flex-col items-center justify-center p-0.5 transition tap-scale relative">
+              ${isDecidedDay ? `<span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black flex items-center justify-center shadow-xs">★</span>` : ''}
+              <span class="text-xs sm:text-sm font-bold leading-none">${day}</span>
+              <span class="text-[9px] sm:text-[10px] font-semibold mt-1 opacity-90 leading-none">
+                ${dayRecords.length === 0 ? '-' : `${availTotal}/${totalAccepted}`}
+              </span>
+            </button>
+          `;
         }
 
         return `
           <div>
-            <div class="text-sm font-bold text-t-primary mb-2.5 px-1">${year} 年 ${month} 月</div>
+            <div class="text-sm font-bold text-slate-700 mb-2.5 px-1">${year} 年 ${month} 月</div>
             <div class="grid grid-cols-7 gap-1.5 text-center mb-1.5">
-              ${weekHeaders.map(w => `<div class="text-[11px] font-bold text-t-muted">${w}</div>`).join('')}
+              ${weekHeaders.map(w => `<div class="text-[11px] font-semibold text-slate-400">${w}</div>`).join('')}
             </div>
             <div class="grid grid-cols-7 gap-1.5">
               ${cellsHtml}
@@ -2095,9 +1187,12 @@
       }).join('');
     }
 
-    // ==================== 5. 點擊日期格子開啟單日詳情彈窗 (Modal / Bottom Sheet) ====================
-    function openDayDetailModal(dateStr) {
+    function selectHeatmapDate(dateStr) {
       state.selectedHeatmapDate = dateStr;
+      renderDetailView();
+    }
+
+    function renderDayBreakdown(dateStr) {
       const evt = state.events.find(e => e.event_id === state.selectedEventId);
       if (!evt) return;
 
@@ -2110,197 +1205,43 @@
       const dObj = new Date(dateStr + 'T00:00:00');
       const weekday = weekdayNames[dObj.getDay()];
 
-      const freeUsers = [];
-      const partialUsers = [];
-      const busyUsers = [];
-      const unsetUsers = [];
-
-      acceptedUsernames.forEach(user => {
+      const rowsHtml = acceptedUsernames.map(user => {
         const rec = dayRecords.find(r => r.username === user);
-        if (!rec) unsetUsers.push({ username: user });
-        else if (rec.status === 'FREE') freeUsers.push({ username: user });
-        else if (rec.status === 'PARTIAL') partialUsers.push({ username: user, time_note: rec.time_note });
-        else if (rec.status === 'BUSY') busyUsers.push({ username: user });
-        else unsetUsers.push({ username: user });
-      });
+        let badgeHtml = `<span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-400 text-xs font-medium">未填寫</span>`;
 
-      document.getElementById('day-modal-title').textContent = `${dateStr} (${weekday})`;
-      document.getElementById('day-modal-subtitle').textContent =
-        `共有 ${freeUsers.length + partialUsers.length} / ${acceptedUsernames.length} 位參與者得閒（${freeUsers.length} 全日 · ${partialUsers.length} 部分）`;
+        if (rec) {
+          if (rec.status === 'FREE') {
+            badgeHtml = `<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-bold">全日得閒</span>`;
+          } else if (rec.status === 'PARTIAL') {
+            badgeHtml = `<span class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 text-xs font-bold">部分得閒 ${rec.time_note ? `(${escapeHtml(rec.time_note)})` : ''}</span>`;
+          } else if (rec.status === 'BUSY') {
+            badgeHtml = `<span class="px-2.5 py-1 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold">唔得閒</span>`;
+          }
+        }
 
-      const decidedBadge = document.getElementById('day-modal-decided-badge');
-      if (evt.decided_dates && evt.decided_dates.includes(dateStr)) {
-        decidedBadge.classList.remove('hidden');
-      } else {
-        decidedBadge.classList.add('hidden');
-      }
-
-      const renderGroup = (title, badgeColor, list, renderRight) => {
-        if (list.length === 0) return '';
         return `
-          <div class="theme-subtle rounded-2xl p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold ${badgeColor}">${title}</span>
-              <span class="text-[11px] font-bold text-t-muted">${list.length} 人</span>
+          <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
+            <div class="flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-full ${USER_COLORS[user]} text-white text-xs font-bold flex items-center justify-center">
+                ${user[0]}
+              </div>
+              <span class="text-sm font-semibold text-slate-800">${user}</span>
             </div>
-            <div class="space-y-2">
-              ${list.map(item => `
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5">
-                    <div class="w-7 h-7 rounded-full ${USER_COLORS[item.username] || 'bg-slate-500'} text-white text-xs font-bold flex items-center justify-center shrink-0">
-                      ${item.username[0]}
-                    </div>
-                    <span class="text-sm font-bold text-t-primary">${escapeHtml(item.username)}</span>
-                  </div>
-                  <div>${renderRight(item)}</div>
-                </div>
-              `).join('')}
-            </div>
+            <div>${badgeHtml}</div>
           </div>
         `;
-      };
+      }).join('');
 
-      document.getElementById('day-modal-body').innerHTML =
-        renderGroup('全日得閒', 'text-emerald-600', freeUsers, () =>
-          `<span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-600 text-xs font-bold">全日 OK</span>`
-        ) +
-        renderGroup('部分得閒', 'text-amber-600', partialUsers, (item) =>
-          `<span class="px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-600 text-xs font-bold">${escapeHtml(item.time_note || '部分時段')}</span>`
-        ) +
-        renderGroup('唔得閒', 'text-rose-500', busyUsers, () =>
-          `<span class="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-500 text-xs font-bold">未能出席</span>`
-        ) +
-        renderGroup('尚未填寫', 'text-t-muted', unsetUsers, () =>
-          `<span class="px-2.5 py-1 rounded-xl theme-input text-t-muted text-xs font-medium">未回覆</span>`
-        );
-
-      openModal('modal-day-detail');
+      document.getElementById('day-breakdown-card').innerHTML = `
+        <div class="flex items-center justify-between mb-3">
+          <h4 class="font-bold text-slate-900 text-sm">${dateStr} (${weekday}) 成員狀態</h4>
+          <span class="text-xs text-slate-400">共 ${acceptedUsernames.length} 位參與者</span>
+        </div>
+        <div>${rowsHtml}</div>
+      `;
     }
 
-    // ==================== 6. 已成團活動匯出 .ics & 提醒功能 ====================
-    function exportEventToICS(eventId) {
-      const evt = state.events.find(e => e.event_id === eventId);
-      if (!evt || !evt.decided_dates || evt.decided_dates.length === 0) {
-        showToast('此活動尚未決定最終日期', 'error');
-        return;
-      }
-
-      const sortedDates = [...evt.decided_dates].sort();
-      const acceptedParts = state.participants
-        .filter(p => p.event_id === evt.event_id && p.invite_status === 'ACCEPTED')
-        .map(p => p.username);
-
-      const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-
-      const vevents = sortedDates.map((dateStr, idx) => {
-        const dtStart = dateStr.replace(/-/g, '');
-        const nextDayObj = new Date(dateStr + 'T00:00:00');
-        nextDayObj.setDate(nextDayObj.getDate() + 1);
-        const dtEnd = formatDateYMD(nextDayObj).replace(/-/g, '');
-
-        // 收集該日部分得閒備註作為活動詳情參考
-        const dayPartials = state.availability
-          .filter(a => a.event_id === evt.event_id && a.date === dateStr && a.status === 'PARTIAL' && a.time_note)
-          .map(a => `${a.username}: ${a.time_note}`);
-
-        const descLines = [
-          `發起人：${evt.creator}`,
-          `參與朋友：${acceptedParts.join(', ')}`,
-          dayPartials.length > 0 ? `時段備註：${dayPartials.join(' / ')}` : ''
-        ].filter(Boolean).join('\\n');
-
-        return [
-          'BEGIN:VEVENT',
-          `UID:${evt.event_id}-${idx}@yuechujie.app`,
-          `DTSTAMP:${nowStamp}`,
-          `DTSTART;VALUE=DATE:${dtStart}`,
-          `DTEND;VALUE=DATE:${dtEnd}`,
-          `SUMMARY:${escapeICS(evt.title)}`,
-          `DESCRIPTION:${escapeICS(descLines)}`,
-          'STATUS:CONFIRMED',
-          'END:VEVENT'
-        ].join('\r\n');
-      }).join('\r\n');
-
-      const icsContent = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//YueChuJie//Friend Meetup Scheduler//ZH',
-        'CALSCALE:GREGORIAN',
-        'METHOD:PUBLISH',
-        vevents,
-        'END:VCALENDAR'
-      ].join('\r\n');
-
-      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${evt.title.replace(/[\\/:*?"<>|]/g, '_')}.ics`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      showToast(`已匯出「${evt.title}.ics」日曆檔案！`, 'success');
-    }
-
-    function escapeICS(str) {
-      return String(str || '')
-        .replace(/\\/g, '\\\\')
-        .replace(/;/g, '\\;')
-        .replace(/,/g, '\\,')
-        .replace(/\n/g, '\\n');
-    }
-
-    async function toggleEventReminder(eventId) {
-      const evt = state.events.find(e => e.event_id === eventId);
-      if (!evt) return;
-
-      const isCurrentlyOn = Boolean(state.eventReminders[eventId]);
-      if (isCurrentlyOn) {
-        delete state.eventReminders[eventId];
-        saveReminders();
-        if (state.currentView === 'home') renderHomeView();
-        if (state.currentView === 'detail') renderDetailView();
-        showToast('已關閉此活動提醒', 'info');
-        return;
-      }
-
-      // 1. 檢查 OneSignal 推播權限
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          if (OneSignal.Notifications && !OneSignal.Notifications.permission) {
-            await OneSignal.Notifications.requestPermission();
-          }
-        } catch (e) {}
-      });
-
-      // 2. 檢查瀏覽器原生 Notification API 權限
-      if ('Notification' in window) {
-        if (Notification.permission === 'default') {
-          try {
-            await Notification.requestPermission();
-          } catch (e) {}
-        }
-        if (Notification.permission === 'granted') {
-          try {
-            new Notification(`已開啟提醒：${evt.title}`, {
-              body: `最終約定日期：${(evt.decided_dates || []).join('、')}，記得準時約出街！`
-            });
-          } catch (e) {}
-        }
-      }
-
-      state.eventReminders[eventId] = true;
-      saveReminders();
-      if (state.currentView === 'home') renderHomeView();
-      if (state.currentView === 'detail') renderDetailView();
-      showToast(`已為「${evt.title}」開啟通知提醒！`, 'success');
-    }
-
-    // ==================== 7. 編輯我的時間 Modal（預設狀態 + 每週範本 + 部分得閒快捷按鈕） ====================
+    // ==================== 編輯我的時間 Modal 邏輯 ====================
     function openAvailabilityModal() {
       const evt = state.events.find(e => e.event_id === state.selectedEventId);
       if (!evt) return;
@@ -2309,62 +1250,18 @@
       const myRecords = state.availability.filter(
         a => a.event_id === evt.event_id && a.username === state.currentUser.username
       );
-      const defStatus = state.preferences.defaultAvailStatus || 'NONE';
 
       state.draftAvailability = {};
       dates.forEach(d => {
         const existing = myRecords.find(r => r.date === d);
-        if (existing) {
-          state.draftAvailability[d] = {
-            status: existing.status,
-            time_note: existing.time_note || '',
-            isDefaultApplied: false
-          };
-        } else if (defStatus === 'FREE' || defStatus === 'BUSY') {
-          state.draftAvailability[d] = {
-            status: defStatus,
-            time_note: '',
-            isDefaultApplied: true
-          };
-        } else {
-          state.draftAvailability[d] = {
-            status: '',
-            time_note: '',
-            isDefaultApplied: false
-          };
-        }
+        state.draftAvailability[d] = existing
+          ? { status: existing.status, time_note: existing.time_note || '' }
+          : { status: '', time_note: '' };
       });
 
       document.getElementById('edit-avail-subtitle').textContent = `${evt.title} (${evt.start_date} ~ ${evt.end_date})`;
       renderEditAvailabilityList();
       openModal('modal-edit-availability');
-    }
-
-    function applyWeeklyTemplateToDraft() {
-      const tpl = state.preferences.weeklyTemplate || {};
-      const hasAnyConfigured = Object.values(tpl).some(item => item && item.status && item.status !== 'NONE');
-
-      if (!hasAnyConfigured) {
-        showToast('你尚未在「設定」中配置每週固定時間範本喔！', 'info');
-        return;
-      }
-
-      let appliedCount = 0;
-      Object.keys(state.draftAvailability).forEach(dateStr => {
-        const wd = new Date(dateStr + 'T00:00:00').getDay();
-        const rule = tpl[wd];
-        if (rule && rule.status && rule.status !== 'NONE') {
-          state.draftAvailability[dateStr] = {
-            status: rule.status,
-            time_note: rule.status === 'PARTIAL' ? (rule.time_note || '') : '',
-            isDefaultApplied: false
-          };
-          appliedCount++;
-        }
-      });
-
-      renderEditAvailabilityList();
-      showToast(`已依每週固定範本批量填入 ${appliedCount} 天！`, 'success');
     }
 
     function renderEditAvailabilityList() {
@@ -2378,60 +1275,43 @@
         const isWeekend = dObj.getDay() === 0 || dObj.getDay() === 6;
 
         return `
-          <div class="p-3.5 rounded-2xl theme-subtle space-y-2.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-1.5">
-                <span class="text-sm font-bold text-t-primary">${dateStr}</span>
-                <span class="text-xs px-2 py-0.5 rounded-md font-bold ${isWeekend ? 'bg-rose-500/15 text-rose-500' : 'theme-input text-t-secondary'}">週${wd}</span>
-                ${item.isDefaultApplied ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-brand-500/15 text-brand-600 font-bold">預設</span>` : ''}
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-slate-800">${dateStr}</span>
+                <span class="text-xs px-2 py-0.5 rounded-md font-semibold ${isWeekend ? 'bg-rose-100 text-rose-600' : 'bg-slate-200/70 text-slate-600'}">週${wd}</span>
               </div>
 
               <div class="flex items-center gap-1.5">
                 <button type="button" onclick="setDraftDayStatus('${dateStr}', 'FREE')"
-                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold tap-spring ${
+                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition tap-scale ${
                     item.status === 'FREE'
                       ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'theme-card text-t-secondary hover:border-emerald-500/50'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-emerald-50'
                   }">全日得閒</button>
 
                 <button type="button" onclick="setDraftDayStatus('${dateStr}', 'PARTIAL')"
-                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold tap-spring ${
+                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition tap-scale ${
                     item.status === 'PARTIAL'
                       ? 'bg-amber-500 text-white shadow-xs'
-                      : 'theme-card text-t-secondary hover:border-amber-500/50'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-amber-50'
                   }">部分時間</button>
 
                 <button type="button" onclick="setDraftDayStatus('${dateStr}', 'BUSY')"
-                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold tap-spring ${
+                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition tap-scale ${
                     item.status === 'BUSY'
                       ? 'bg-rose-600 text-white shadow-xs'
-                      : 'theme-card text-t-secondary hover:border-rose-500/50'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-rose-50'
                   }">唔得閒</button>
               </div>
             </div>
 
             ${item.status === 'PARTIAL' ? `
-              <div class="pt-1 space-y-2 animate-ios-pop">
-                <!-- 部分得閒快捷填入膠囊按鈕 -->
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-[11px] text-t-muted">快捷：</span>
-                  <button type="button" onclick="quickFillPartialNote('${dateStr}', '只限上午得閒')"
-                    class="px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 text-[11px] font-bold tap-spring">
-                    只限上午得閒
-                  </button>
-                  <button type="button" onclick="quickFillPartialNote('${dateStr}', '只限下午得閒')"
-                    class="px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 text-[11px] font-bold tap-spring">
-                    只限下午得閒
-                  </button>
-                  <button type="button" onclick="quickFillPartialNote('${dateStr}', '只限晚上得閒')"
-                    class="px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 text-[11px] font-bold tap-spring">
-                    只限晚上得閒
-                  </button>
-                </div>
-                <input type="text" id="partial-note-input-${dateStr}" value="${escapeHtml(item.time_note)}"
+              <div class="pt-1">
+                <input type="text" value="${escapeHtml(item.time_note)}"
                   oninput="updateDraftTimeNote('${dateStr}', this.value)"
                   placeholder="請輸入得閒時段（例如：18:00後、14:00-17:30）"
-                  class="theme-card w-full px-3 py-2 rounded-xl border border-amber-400/60 focus:border-amber-500 outline-none text-xs font-medium text-t-primary" />
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-amber-300 focus:border-amber-500 outline-none text-xs font-medium text-slate-800" />
               </div>
             ` : ''}
           </div>
@@ -2439,22 +1319,9 @@
       }).join('');
     }
 
-    function quickFillPartialNote(dateStr, presetText) {
-      if (!state.draftAvailability[dateStr]) return;
-      state.draftAvailability[dateStr].time_note = presetText;
-      state.draftAvailability[dateStr].isDefaultApplied = false;
-      const inputEl = document.getElementById(`partial-note-input-${dateStr}`);
-      if (inputEl) {
-        inputEl.value = presetText;
-        inputEl.focus();
-      } else {
-        renderEditAvailabilityList();
-      }
-    }
-
     function setDraftDayStatus(dateStr, status) {
       if (!state.draftAvailability[dateStr]) return;
-      state.draftAvailability[dateStr].isDefaultApplied = false;
+      // 若重複點擊相同狀態則取消選取
       if (state.draftAvailability[dateStr].status === status) {
         state.draftAvailability[dateStr].status = '';
       } else {
@@ -2466,14 +1333,12 @@
     function updateDraftTimeNote(dateStr, val) {
       if (state.draftAvailability[dateStr]) {
         state.draftAvailability[dateStr].time_note = val;
-        state.draftAvailability[dateStr].isDefaultApplied = false;
       }
     }
 
     function batchSetMyAvailability(status) {
       Object.keys(state.draftAvailability).forEach(d => {
         state.draftAvailability[d].status = status;
-        state.draftAvailability[d].isDefaultApplied = false;
       });
       renderEditAvailabilityList();
     }
@@ -2482,6 +1347,7 @@
       const eventId = state.selectedEventId;
       const username = state.currentUser.username;
 
+      // 驗證 PARTIAL 是否填寫備註
       const records = [];
       for (const [date, info] of Object.entries(state.draftAvailability)) {
         if (info.status === 'PARTIAL' && !String(info.time_note || '').trim()) {
@@ -2499,6 +1365,7 @@
 
       closeModal('modal-edit-availability');
 
+      // 樂觀 UI 更新：立即更新本地 availability 並重繪熱力圖
       const prevAvail = [...state.availability];
       state.availability = state.availability.filter(
         a => !(a.event_id === eventId && a.username === username)
@@ -2535,15 +1402,19 @@
       let curr = new Date(startStr + 'T00:00:00');
       const end = new Date(endStr + 'T00:00:00');
       while (curr <= end) {
-        dates.push(formatDateYMD(curr));
+        const y = curr.getFullYear();
+        const m = String(curr.getMonth() + 1).padStart(2, '0');
+        const d = String(curr.getDate()).padStart(2, '0');
+        dates.push(`${y}-${m}-${d}`);
         curr.setDate(curr.getDate() + 1);
       }
       return dates;
     }
-
+        
     function openDecideModal() {
       const evt = state.events.find(e => e.event_id === state.selectedEventId);
       if (!evt) return;
+      // 只在剛打開彈窗時初始化一次已選日期
       state.draftDecidedDates = new Set(evt.decided_dates || []);
       renderDecideDatesList();
       openModal('modal-decide-dates');
@@ -2568,17 +1439,17 @@
         });
 
         return `
-          <div onclick="toggleDraftDecidedDate('${d}')"
-              class="flex items-center justify-between p-3.5 rounded-2xl border-2 cursor-pointer select-none tap-spring ${
-                isChecked ? 'border-emerald-500 bg-emerald-500/10' : 'border-transparent theme-subtle'
+          <div onclick="toggleDraftDecidedDate('${d}')" 
+              class="flex items-center justify-between p-3 rounded-xl border cursor-pointer select-none transition ${
+                isChecked ? 'border-emerald-500 bg-emerald-50/70' : 'border-slate-100 bg-white hover:bg-slate-50'
               }">
             <div class="flex items-center gap-3">
-              <input type="checkbox" ${isChecked ? 'checked' : ''}
+              <input type="checkbox" ${isChecked ? 'checked' : ''} 
                     onclick="event.stopPropagation(); toggleDraftDecidedDate('${d}')"
                     class="w-4 h-4 accent-emerald-600 rounded cursor-pointer" />
-              <span class="text-sm font-bold text-t-primary">${d}</span>
+              <span class="text-sm font-bold text-slate-800">${d}</span>
             </div>
-            <span class="text-xs font-bold text-t-muted">
+            <span class="text-xs font-semibold text-slate-500">
               ${freeCount} 全日 · ${partialCount} 部分 / ${acceptedUsers.length} 人
             </span>
           </div>
@@ -2592,7 +1463,7 @@
       } else {
         state.draftDecidedDates.add(dateStr);
       }
-      renderDecideDatesList();
+      renderDecideDatesList(); // 只重繪列表，不重新初始化 draftDecidedDates
     }
 
     async function submitDecideDates() {
@@ -2604,6 +1475,7 @@
 
       closeModal('modal-decide-dates');
 
+      // 樂觀更新
       const evt = state.events.find(e => e.event_id === state.selectedEventId);
       if (evt) {
         evt.status = 'DECIDED';
@@ -2634,6 +1506,7 @@
       closeModal('modal-cancel-confirm');
       const eventId = state.selectedEventId;
 
+      // 樂觀移除
       state.events = state.events.filter(e => e.event_id !== eventId);
       navigateTo('home');
 
@@ -2651,7 +1524,7 @@
       }
     }
 
-    // ==================== 8. 通知頁面 (Notifications View) ====================
+    // ==================== 4. 通知頁面 (Notifications View) ====================
     function updateNotificationBadge() {
       const badge = document.getElementById('nav-notif-badge');
       if (!state.currentUser) return;
@@ -2677,9 +1550,9 @@
 
       if (state.notifications.length === 0) {
         container.innerHTML = `
-          <div class="text-center py-20 text-t-muted">
+          <div class="text-center py-20 text-slate-400">
             <i data-lucide="bell-off" class="w-10 h-10 mx-auto mb-3 opacity-50"></i>
-            <p class="text-sm font-bold">暫時沒有任何通知</p>
+            <p class="text-sm font-medium">暫時沒有任何通知</p>
           </div>
         `;
         lucide.createIcons();
@@ -2692,27 +1565,27 @@
         const isPendingInvite = n.type === 'INVITE' && part && part.invite_status === 'PENDING' && evt && evt.status !== 'CANCELLED';
 
         const iconMap = {
-          INVITE: `<div class="w-9 h-9 rounded-2xl bg-brand-500/15 text-brand-600 flex items-center justify-center shrink-0"><i data-lucide="mail-open" class="w-4 h-4"></i></div>`,
-          DECIDED: `<div class="w-9 h-9 rounded-2xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0"><i data-lucide="calendar-check" class="w-4 h-4"></i></div>`,
-          CANCELLED: `<div class="w-9 h-9 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0"><i data-lucide="x-circle" class="w-4 h-4"></i></div>`
+          INVITE: `<div class="w-9 h-9 rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center shrink-0"><i data-lucide="mail-open" class="w-4 h-4"></i></div>`,
+          DECIDED: `<div class="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0"><i data-lucide="calendar-check" class="w-4 h-4"></i></div>`,
+          CANCELLED: `<div class="w-9 h-9 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0"><i data-lucide="x-circle" class="w-4 h-4"></i></div>`
         };
 
         return `
-          <div class="theme-card rounded-3xl p-4 ${n.is_read ? '' : 'ring-1 ring-brand-500/50'}">
+          <div class="bg-white rounded-3xl p-4 shadow-xs border ${n.is_read ? 'border-slate-200/70' : 'border-brand-300 bg-brand-50/20'} transition">
             <div class="flex items-start gap-3">
               ${iconMap[n.type] || iconMap.INVITE}
               <div class="flex-1 min-w-0">
-                <p class="text-sm text-t-primary font-medium leading-snug">${escapeHtml(n.message)}</p>
-                <span class="text-[11px] text-t-muted mt-1 block">${formatTimeAgo(n.created_at)}</span>
+                <p class="text-sm text-slate-800 font-medium leading-snug">${escapeHtml(n.message)}</p>
+                <span class="text-[11px] text-slate-400 mt-1 block">${formatTimeAgo(n.created_at)}</span>
 
                 ${isPendingInvite ? `
                   <div class="grid grid-cols-2 gap-2 mt-3">
                     <button onclick="respondToInvite('${n.event_id}', 'ACCEPTED', '${n.notif_id}')"
-                      class="py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold tap-spring">
+                      class="py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold tap-scale">
                       接受邀請
                     </button>
                     <button onclick="respondToInvite('${n.event_id}', 'DECLINED', '${n.notif_id}')"
-                      class="py-2 px-3 rounded-xl theme-input text-t-secondary text-xs font-bold tap-spring">
+                      class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold tap-scale">
                       唔得閒
                     </button>
                   </div>
@@ -2720,7 +1593,7 @@
 
                 ${n.type === 'INVITE' && part && part.invite_status === 'ACCEPTED' && evt && evt.status !== 'CANCELLED' ? `
                   <div class="mt-2.5 flex items-center justify-between">
-                    <span class="text-xs font-bold text-emerald-600">✓ 已加入行程</span>
+                    <span class="text-xs font-semibold text-emerald-600">✓ 已加入行程</span>
                     <button onclick="navigateTo('detail', '${n.event_id}')" class="text-xs font-bold text-brand-600 hover:underline">
                       前往填寫時間 →
                     </button>
@@ -2728,7 +1601,7 @@
                 ` : ''}
 
                 ${n.type === 'INVITE' && part && part.invite_status === 'DECLINED' ? `
-                  <span class="inline-block mt-2 text-xs font-medium text-t-muted">已回覆唔得閒</span>
+                  <span class="inline-block mt-2 text-xs font-medium text-slate-400">已回覆唔得閒</span>
                 ` : ''}
               </div>
             </div>
@@ -2742,6 +1615,7 @@
     async function respondToInvite(eventId, status, notifId) {
       const username = state.currentUser.username;
 
+      // 樂觀更新本地狀態
       const part = state.participants.find(p => p.event_id === eventId && p.username === username);
       if (part) part.invite_status = status;
       const notif = state.notifications.find(n => n.notif_id === notifId);
@@ -2791,164 +1665,32 @@
       }
     }
 
-    // ==================== 9. 設定頁面 (Settings View) ====================
+    // ==================== 5. 設定頁面 (Settings View) ====================
     function updateSettingsUI() {
       if (!state.currentUser) return;
       const user = state.currentUser;
-
       document.getElementById('settings-username').textContent = user.username;
       const avatar = document.getElementById('settings-avatar');
       avatar.textContent = user.username[0];
-      avatar.className = `w-14 h-14 rounded-2xl ${USER_COLORS[user.username] || 'bg-brand-600'} text-white font-bold text-xl flex items-center justify-center shadow-sm shrink-0`;
+      avatar.className = `w-14 h-14 rounded-2xl ${USER_COLORS[user.username] || 'bg-brand-600'} text-white font-bold text-xl flex items-center justify-center shadow-sm`;
 
-      // 1. 主題按鈕狀態
-      const currentTheme = state.preferences.theme || 'light';
-      const themeLabels = { light: '日間模式', dark: '黑暗模式', eyecare: '護眼模式' };
-      const labelEl = document.getElementById('theme-mode-label');
-      if (labelEl) labelEl.textContent = themeLabels[currentTheme] || '日間模式';
-
-      document.querySelectorAll('.theme-choice-btn').forEach(btn => {
-        const isActive = btn.dataset.themeBtn === currentTheme;
-        btn.style.borderColor = isActive ? 'var(--accent)' : 'transparent';
-        btn.style.backgroundColor = isActive ? 'var(--accent-soft)' : 'var(--bg-subtle)';
-      });
-
-      // 2. 每週起始日按鈕狀態
-      const ws = state.preferences.weekStart || 'SUN';
-      const sunBtn = document.getElementById('btn-weekstart-sun');
-      const monBtn = document.getElementById('btn-weekstart-mon');
-      if (sunBtn && monBtn) {
-        sunBtn.style.backgroundColor = ws === 'SUN' ? 'var(--bg-card)' : 'transparent';
-        sunBtn.className = `px-3 py-1.5 rounded-lg text-xs font-bold tap-spring ${ws === 'SUN' ? 'text-brand-600 shadow-xs' : 'text-t-muted'}`;
-        monBtn.style.backgroundColor = ws === 'MON' ? 'var(--bg-card)' : 'transparent';
-        monBtn.className = `px-3 py-1.5 rounded-lg text-xs font-bold tap-spring ${ws === 'MON' ? 'text-brand-600 shadow-xs' : 'text-t-muted'}`;
-      }
-
-      // 3. 預設空閒狀態按鈕
-      const defAvail = state.preferences.defaultAvailStatus || 'NONE';
-      document.querySelectorAll('.def-avail-btn').forEach(btn => {
-        const isActive = btn.dataset.defAvail === defAvail;
-        btn.style.borderColor = isActive ? 'var(--accent)' : 'transparent';
-        btn.style.backgroundColor = isActive ? 'var(--accent-soft)' : 'var(--bg-subtle)';
-        btn.classList.toggle('text-brand-600', isActive);
-        btn.classList.toggle('text-t-secondary', !isActive);
-      });
-
-      // 4. 渲染每週固定時間範本編輯器
-      renderWeeklyTemplateEditor();
-
-      // 5. 自動接受邀請開關
       const toggleBtn = document.getElementById('toggle-auto-accept');
       const knob = document.getElementById('toggle-auto-accept-knob');
       if (user.auto_accept) {
-        toggleBtn.classList.replace('bg-slate-300', 'bg-brand-600');
+        toggleBtn.classList.replace('bg-slate-200', 'bg-brand-600');
         toggleBtn.setAttribute('aria-checked', 'true');
         knob.classList.replace('translate-x-0', 'translate-x-5');
       } else {
-        toggleBtn.classList.replace('bg-brand-600', 'bg-slate-300');
+        toggleBtn.classList.replace('bg-brand-600', 'bg-slate-200');
         toggleBtn.setAttribute('aria-checked', 'false');
         knob.classList.replace('translate-x-5', 'translate-x-0');
       }
-
-      // 6. 記住登入狀態開關
-      const remBtn = document.getElementById('settings-remember-toggle');
-      const remKnob = document.getElementById('settings-remember-knob');
-      if (remBtn && remKnob) {
-        if (state.rememberMe) {
-          remBtn.classList.replace('bg-slate-300', 'bg-brand-600');
-          remBtn.setAttribute('aria-checked', 'true');
-          remKnob.classList.replace('translate-x-0', 'translate-x-5');
-        } else {
-          remBtn.classList.replace('bg-brand-600', 'bg-slate-300');
-          remBtn.setAttribute('aria-checked', 'false');
-          remKnob.classList.replace('translate-x-5', 'translate-x-0');
-        }
-      }
-    }
-
-    function renderWeeklyTemplateEditor() {
-      const container = document.getElementById('weekly-template-editor');
-      if (!container) return;
-
-      const daysOrder = [
-        { wd: 1, label: '週一' },
-        { wd: 2, label: '週二' },
-        { wd: 3, label: '週三' },
-        { wd: 4, label: '週四' },
-        { wd: 5, label: '週五' },
-        { wd: 6, label: '週六' },
-        { wd: 0, label: '週日' }
-      ];
-
-      container.innerHTML = daysOrder.map(d => {
-        const rule = state.preferences.weeklyTemplate[d.wd] || { status: 'NONE', time_note: '' };
-        const isWeekend = d.wd === 0 || d.wd === 6;
-
-        return `
-          <div class="p-2.5 rounded-2xl theme-subtle space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold px-2 py-1 rounded-lg ${isWeekend ? 'bg-rose-500/15 text-rose-500' : 'text-t-primary'}">${d.label}</span>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="updateWeeklyTemplateDay(${d.wd}, 'NONE')"
-                  class="px-2 py-1 rounded-lg text-[11px] font-bold tap-spring ${rule.status === 'NONE' ? 'bg-slate-700 text-white' : 'theme-card text-t-muted'}">不設</button>
-                <button type="button" onclick="updateWeeklyTemplateDay(${d.wd}, 'FREE')"
-                  class="px-2 py-1 rounded-lg text-[11px] font-bold tap-spring ${rule.status === 'FREE' ? 'bg-emerald-600 text-white' : 'theme-card text-t-secondary'}">得閒</button>
-                <button type="button" onclick="updateWeeklyTemplateDay(${d.wd}, 'PARTIAL')"
-                  class="px-2 py-1 rounded-lg text-[11px] font-bold tap-spring ${rule.status === 'PARTIAL' ? 'bg-amber-500 text-white' : 'theme-card text-t-secondary'}">部分</button>
-                <button type="button" onclick="updateWeeklyTemplateDay(${d.wd}, 'BUSY')"
-                  class="px-2 py-1 rounded-lg text-[11px] font-bold tap-spring ${rule.status === 'BUSY' ? 'bg-rose-600 text-white' : 'theme-card text-t-secondary'}">唔得</button>
-              </div>
-            </div>
-            ${rule.status === 'PARTIAL' ? `
-              <input type="text" value="${escapeHtml(rule.time_note || '')}"
-                oninput="updateWeeklyTemplateNote(${d.wd}, this.value)"
-                placeholder="輸入預設部分得閒時段（例如：18:30 後得閒）"
-                class="theme-card w-full px-3 py-1.5 rounded-xl border border-amber-400/50 outline-none text-xs text-t-primary" />
-            ` : ''}
-          </div>
-        `;
-      }).join('');
-    }
-
-    function updateWeeklyTemplateDay(wd, status) {
-      const prev = state.preferences.weeklyTemplate[wd] || { status: 'NONE', time_note: '' };
-      state.preferences.weeklyTemplate[wd] = {
-        status,
-        time_note: status === 'PARTIAL' ? prev.time_note : ''
-      };
-      savePreferences();
-      renderWeeklyTemplateEditor();
-    }
-
-    function updateWeeklyTemplateNote(wd, note) {
-      if (!state.preferences.weeklyTemplate[wd]) {
-        state.preferences.weeklyTemplate[wd] = { status: 'PARTIAL', time_note: note };
-      } else {
-        state.preferences.weeklyTemplate[wd].time_note = note;
-      }
-      savePreferences();
-    }
-
-    function handleToggleSettingsRememberMe() {
-      const nextVal = !state.rememberMe;
-      if (nextVal && !state.sessionPassword) {
-        const saved = getSavedAuth();
-        if (saved && saved.password) {
-          state.sessionPassword = saved.password;
-        } else {
-          showToast('請在下次重新登入時開啟「記住登入狀態」以儲存密碼', 'info');
-          return;
-        }
-      }
-      state.rememberMe = nextVal;
-      persistAuthState(state.currentUser.username, state.sessionPassword, nextVal);
-      updateSettingsUI();
-      showToast(nextVal ? '已開啟「記住登入狀態」' : '已關閉「記住登入狀態」', 'info');
     }
 
     async function handleToggleAutoAccept() {
       const newVal = !state.currentUser.auto_accept;
       state.currentUser.auto_accept = newVal;
+      localStorage.setItem('meetup_user', JSON.stringify(state.currentUser));
       updateSettingsUI();
 
       try {
@@ -2959,6 +1701,7 @@
         }, true);
       } catch (e) {
         state.currentUser.auto_accept = !newVal;
+        localStorage.setItem('meetup_user', JSON.stringify(state.currentUser));
         updateSettingsUI();
       }
     }
@@ -2980,8 +1723,6 @@
           new_password: newPw
         }, true);
 
-        state.sessionPassword = newPw;
-        persistAuthState(state.currentUser.username, newPw, state.rememberMe);
         document.getElementById('input-old-pw').value = '';
         document.getElementById('input-new-pw').value = '';
         showToast('密碼已成功更新！', 'success');
@@ -2990,129 +1731,16 @@
       }
     }
 
-    function openClearCacheModal() {
-      openModal('modal-clear-cache');
-    }
-
-    async function executeForceClearCache(resetPrefs = false) {
-      closeModal('modal-clear-cache');
-
-      // 清除活動快取
-      localStorage.removeItem('meetup_cloud_cache');
-      state.events = [];
-      state.participants = [];
-      state.availability = [];
-      state.notifications = [];
-
-      if (resetPrefs) {
-        localStorage.removeItem('meetup_preferences');
-        localStorage.removeItem('meetup_theme');
-        localStorage.removeItem('meetup_font_scale');
-        localStorage.removeItem('meetup_event_reminders');
-        state.preferences = getDefaultPreferences();
-        state.eventReminders = {};
-        state.fontScale = 100;
-        document.documentElement.style.fontSize = '100%';
-        applyThemeToDOM('light');
-        updateFontScaleUI();
-        updateSettingsUI();
-      }
-
-      showToast('已清除本機快取，正在從雲端強制重新載入...', 'info');
-      await syncFromCloud(true);
-    }
-
-    // ==================== 10. iOS Spring Modal 進退場與手勢控制 ====================
+    // ==================== 通用工具函式 ====================
     function openModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.remove('hidden');
-      el.classList.add('flex');
+      document.getElementById(id).classList.remove('hidden');
       lucide.createIcons();
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          el.classList.add('is-open');
-        });
-      });
     }
 
     function closeModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.remove('is-open');
-      const panel = el.querySelector('.ios-modal-panel');
-      if (panel) {
-        panel.style.transform = '';
-      }
-      setTimeout(() => {
-        if (!el.classList.contains('is-open')) {
-          el.classList.add('hidden');
-          el.classList.remove('flex');
-        }
-      }, 390);
+      document.getElementById(id).classList.add('hidden');
     }
 
-    function handleBackdropClick(event, modalId) {
-      if (event.target && event.target.id === modalId) {
-        closeModal(modalId);
-      }
-    }
-
-    function initKeyboardShortcuts() {
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          const openModals = document.querySelectorAll('.ios-modal-backdrop.is-open');
-          if (openModals.length > 0) {
-            const topModal = openModals[openModals.length - 1];
-            closeModal(topModal.id);
-          }
-        }
-      });
-    }
-
-    function initModalSwipeGestures() {
-      document.querySelectorAll('.ios-modal-backdrop').forEach(backdrop => {
-        const panel = backdrop.querySelector('.ios-modal-panel');
-        if (!panel) return;
-
-        let startY = 0;
-        let currentY = 0;
-        let isDragging = false;
-
-        panel.addEventListener('touchstart', (e) => {
-          if (window.innerWidth >= 640) return;
-          const scrollable = panel.querySelector('.overflow-y-auto');
-          if (scrollable && scrollable.scrollTop > 0 && scrollable.contains(e.target)) return;
-          startY = e.touches[0].clientY;
-          currentY = startY;
-          isDragging = true;
-          panel.style.transition = 'none';
-        }, { passive: true });
-
-        panel.addEventListener('touchmove', (e) => {
-          if (!isDragging) return;
-          currentY = e.touches[0].clientY;
-          const deltaY = currentY - startY;
-          if (deltaY > 0) {
-            panel.style.transform = `translateY(${deltaY}px)`;
-          }
-        }, { passive: true });
-
-        panel.addEventListener('touchend', () => {
-          if (!isDragging) return;
-          isDragging = false;
-          panel.style.transition = '';
-          const deltaY = currentY - startY;
-          if (deltaY > 95) {
-            closeModal(backdrop.id);
-          } else {
-            panel.style.transform = '';
-          }
-        });
-      });
-    }
-
-    // ==================== 通用日期與字串工具函式 ====================
     function formatDateYMD(dateObj) {
       const y = dateObj.getFullYear();
       const m = String(dateObj.getMonth() + 1).padStart(2, '0');
