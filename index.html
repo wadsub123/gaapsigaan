@@ -32,7 +32,9 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- OneSignal SDK -->
+  <!-- html2canvas CDN（用於已拍板活動分享圖片生成） -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <!-- OneSignal SDK v16 -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -319,6 +321,9 @@
 </head>
 <body class="antialiased selection:bg-brand-500/20 selection:text-brand-600 min-h-screen flex justify-center">
 
+  <!-- 離屏分享圖片渲染舞台（不影響主畫面排版） -->
+  <div id="share-card-render-stage" style="position:fixed; left:-9999px; top:0; width:560px; pointer-events:none; z-index:-1;"></div>
+
   <!-- App 主容器 (手機滿版，桌面版置中精緻卡片容器) -->
   <div id="app" class="w-full max-w-3xl min-h-screen relative flex flex-col overflow-x-hidden">
 
@@ -438,7 +443,7 @@
         <!-- 主頁行程篩選膠囊 + 上次雲端同步時間 -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div id="home-filter-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-            <!-- 動態渲染：全部 / 夾時間中 / 已拍板 -->
+            <!-- 動態渲染：全部 / 夾時間中 / 已拍板 / 已過期 -->
           </div>
           <div id="home-last-sync-bar" class="flex items-center gap-1.5 text-[11px] font-medium text-t-muted shrink-0 px-1">
             <span id="home-sync-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
@@ -459,12 +464,17 @@
           <!-- 動態渲染 -->
         </div>
 
-        <!-- 操作按鈕列：編輯我的時間 -->
+        <!-- 操作按鈕列：編輯我的時間 + 分享圖片 -->
         <div class="flex flex-wrap gap-2.5">
-          <button onclick="openAvailabilityModal()"
-            class="flex-1 py-3.5 px-4 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-lg shadow-brand-600/20 tap-spring flex items-center justify-center gap-2">
+          <button id="btn-edit-availability" onclick="openAvailabilityModal()"
+            class="flex-1 min-w-[160px] py-3.5 px-4 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-lg shadow-brand-600/20 tap-spring flex items-center justify-center gap-2">
             <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
-            <span>編輯我的時間</span>
+            <span id="btn-edit-availability-text">編輯我的時間</span>
+          </button>
+          <button id="btn-share-image" onclick="handleShareImageClick()"
+            class="py-3.5 px-4 rounded-2xl font-semibold text-sm tap-spring flex items-center justify-center gap-2 shrink-0">
+            <i data-lucide="image" class="w-4 h-4"></i>
+            <span>分享圖片</span>
           </button>
         </div>
 
@@ -519,16 +529,21 @@
             <i data-lucide="crown" class="w-4 h-4"></i>
             <span>發起人專屬管理</span>
           </div>
-          <p class="text-xs text-slate-300">當大家填好時間後，你可以拍板決定最終出街日期、集合時間與地點，或取消此行程。</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-            <button onclick="openDecideModal()"
-              class="py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm tap-spring flex items-center justify-center gap-2">
-              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <p id="creator-controls-desc" class="text-xs text-slate-300">當大家填好時間後，你可以拍板決定最終出街日期、標記活動告吹，或取消整個行程。</p>
+          <div id="creator-controls-actions" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+            <button id="btn-creator-decide" onclick="openDecideModal()"
+              class="py-3 px-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs sm:text-sm tap-spring flex items-center justify-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
               <span>決定最終日期</span>
             </button>
+            <button id="btn-creator-expire" onclick="openExpireConfirmModal()"
+              class="py-3 px-3.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-semibold text-xs sm:text-sm tap-spring flex items-center justify-center gap-1.5">
+              <i data-lucide="calendar-x-2" class="w-4 h-4 shrink-0"></i>
+              <span>夾唔到時間，活動告吹</span>
+            </button>
             <button onclick="openCancelConfirmModal()"
-              class="py-3 px-4 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-semibold text-sm tap-spring flex items-center justify-center gap-2">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              class="py-3 px-3.5 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-semibold text-xs sm:text-sm tap-spring flex items-center justify-center gap-1.5">
+              <i data-lucide="trash-2" class="w-4 h-4 shrink-0"></i>
               <span>取消整個行程計劃</span>
             </button>
           </div>
@@ -550,14 +565,47 @@
 
       <!-- ==================== 5. 設定頁面 (Settings View) ==================== -->
       <main id="view-settings" class="hidden flex-1 px-5 pt-5 space-y-4 animate-ios-view">
-        <!-- 個人資料卡 -->
-        <div class="theme-card rounded-3xl p-5 flex items-center gap-4">
-          <div id="settings-avatar" class="w-14 h-14 rounded-2xl bg-brand-600 text-white font-bold text-xl flex items-center justify-center shadow-sm shrink-0">
-            B
+        <!-- 個人資料卡 + 個人 Emoji 頭像設定 -->
+        <div class="theme-card rounded-3xl p-5 space-y-4">
+          <div class="flex items-center gap-4">
+            <div id="settings-avatar" class="w-14 h-14 rounded-2xl bg-brand-600 text-white font-bold text-2xl flex items-center justify-center shadow-sm shrink-0">
+              B
+            </div>
+            <div class="min-w-0 flex-1">
+              <h3 id="settings-username" class="text-lg font-bold text-t-primary truncate">Benjamin</h3>
+              <p id="settings-conn-status" class="text-xs text-t-muted">已連接至雲端 Google Sheets</p>
+            </div>
+            <button type="button" onclick="resetMyEmojiAvatar()"
+              class="px-3 py-1.5 rounded-xl theme-input text-[11px] font-bold text-t-secondary hover:text-t-primary tap-spring shrink-0">
+              恢復字母頭像
+            </button>
           </div>
-          <div class="min-w-0 flex-1">
-            <h3 id="settings-username" class="text-lg font-bold text-t-primary truncate">Benjamin</h3>
-            <p id="settings-conn-status" class="text-xs text-t-muted">已連接至雲端 Google Sheets</p>
+
+          <!-- 個人 Emoji 頭像選擇器 -->
+          <div class="pt-4 border-t border-t-subtle space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
+                <i data-lucide="smile" class="w-4 h-4 text-amber-500"></i>
+                <span>個人 Emoji 頭像</span>
+              </h5>
+              <span id="settings-emoji-current-hint" class="text-[11px] font-semibold text-t-muted">預設字母</span>
+            </div>
+
+            <!-- 24 個精選常用 Emoji 一鍵點選 -->
+            <div id="emoji-picker-grid" class="grid grid-cols-6 sm:grid-cols-8 gap-2">
+              <!-- 動態渲染 -->
+            </div>
+
+            <!-- 手動輸入自訂單一 Emoji -->
+            <div class="flex items-center gap-2 pt-1">
+              <input type="text" id="input-custom-emoji" maxlength="8" placeholder="或手動輸入自訂 Emoji（例如：🚀）"
+                onkeydown="if(event.key==='Enter') applyCustomEmojiInput()"
+                class="theme-input flex-1 px-3.5 py-2.5 rounded-xl text-sm outline-none" />
+              <button type="button" onclick="applyCustomEmojiInput()"
+                class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold tap-spring shrink-0">
+                套用
+              </button>
+            </div>
           </div>
         </div>
 
@@ -634,7 +682,7 @@
         <div class="theme-card rounded-3xl p-5 space-y-5">
           <h4 class="text-xs font-bold uppercase tracking-wider text-t-muted">填寫時間效率與自動化</h4>
 
-          <!-- 預設空閒狀態設定 -->
+          <!-- 預設空閒狀態設定（4 欄 / 2×2 自適應網格） -->
           <div class="space-y-2.5">
             <div>
               <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
@@ -643,7 +691,7 @@
               </h5>
               <p class="text-xs text-t-muted mt-0.5">開啟「編輯我的時間」時，尚未在雲端紀錄的日期將自動套用此狀態</p>
             </div>
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button type="button" onclick="setDefaultAvailStatus('NONE')" data-def-avail="NONE"
                 class="def-avail-btn py-2.5 px-2 rounded-2xl border-2 text-xs font-bold tap-spring">
                 未決定 (空白)
@@ -651,6 +699,10 @@
               <button type="button" onclick="setDefaultAvailStatus('FREE')" data-def-avail="FREE"
                 class="def-avail-btn py-2.5 px-2 rounded-2xl border-2 text-xs font-bold tap-spring">
                 預設得閒
+              </button>
+              <button type="button" onclick="setDefaultAvailStatus('LEAVE')" data-def-avail="LEAVE"
+                class="def-avail-btn py-2.5 px-2 rounded-2xl border-2 text-xs font-bold tap-spring">
+                預設可以攞假
               </button>
               <button type="button" onclick="setDefaultAvailStatus('BUSY')" data-def-avail="BUSY"
                 class="def-avail-btn py-2.5 px-2 rounded-2xl border-2 text-xs font-bold tap-spring">
@@ -689,7 +741,25 @@
           </div>
         </div>
 
-        <!-- 設定區塊 C：帳號安全與本機快取管理 -->
+        <!-- 設定區塊 C：通知設定（與 OneSignal 及瀏覽器權限連動） -->
+        <div class="theme-card rounded-3xl p-5 space-y-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-t-muted">通知設定</h4>
+          <div class="flex items-center justify-between gap-4">
+            <div class="min-w-0">
+              <h5 class="font-bold text-t-primary text-sm flex items-center gap-2">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-brand-500"></i>
+                <span>推播通知開關</span>
+              </h5>
+              <p id="notif-setting-status-text" class="text-xs text-t-muted mt-0.5">正在檢查通知權限狀態...</p>
+            </div>
+            <button id="toggle-notifications" onclick="handleToggleNotifications()" role="switch" aria-checked="false"
+              class="ios-switch relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 focus:outline-none">
+              <span id="toggle-notifications-knob" class="ios-switch-knob pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md translate-x-0"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 設定區塊 D：帳號安全與本機快取管理 -->
         <div class="theme-card rounded-3xl p-5 space-y-5">
           <h4 class="text-xs font-bold uppercase tracking-wider text-t-muted">帳號安全與本機資料</h4>
 
@@ -835,7 +905,7 @@
           </button>
         </div>
 
-        <!-- 快捷一鍵填寫列（含套用每週固定範本） -->
+        <!-- 快捷一鍵填寫列（含套用每週固定範本 + 全部可以攞假） -->
         <div class="flex items-center gap-2 py-3 border-b border-t-subtle overflow-x-auto no-scrollbar">
           <button type="button" onclick="applyWeeklyTemplateToDraft()"
             class="px-3 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0 tap-spring flex items-center gap-1.5 shadow-xs">
@@ -845,6 +915,10 @@
           <button type="button" onclick="batchSetMyAvailability('FREE')"
             class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 text-xs font-bold shrink-0 tap-spring">
             全部全日得閒
+          </button>
+          <button type="button" onclick="batchSetMyAvailability('LEAVE')"
+            class="px-3 py-1.5 rounded-xl bg-sky-500/15 text-sky-600 border border-sky-500/30 text-xs font-bold shrink-0 tap-spring">
+            全部可以攞假
           </button>
           <button type="button" onclick="batchSetMyAvailability('BUSY')"
             class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 border border-rose-500/30 text-xs font-bold shrink-0 tap-spring">
@@ -885,11 +959,11 @@
         </div>
 
         <div id="day-modal-body" class="flex-1 overflow-y-auto modal-scroll-area py-4 space-y-4">
-          <!-- 動態渲染分類名單：全日得閒 / 部分得閒 / 唔得閒 / 未填寫 -->
+          <!-- 動態渲染分類名單：全日得閒 / 部分得閒 / 可以攞假 / 唔得閒 / 未填寫 -->
         </div>
 
         <div class="pt-3 border-t border-t-subtle flex gap-2.5">
-          <button onclick="closeModal('modal-day-detail'); openAvailabilityModal();"
+          <button id="btn-day-modal-edit" onclick="closeModal('modal-day-detail'); openAvailabilityModal();"
             class="flex-1 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm tap-spring flex items-center justify-center gap-1.5">
             <i data-lucide="edit-3" class="w-4 h-4"></i>
             <span>修改我的時間</span>
@@ -1012,6 +1086,66 @@
       </div>
     </div>
 
+    <!-- ==================== MODAL 7：二次確認活動告吹防誤觸彈窗 ==================== -->
+    <div id="modal-expire-confirm" onclick="handleBackdropClick(event, 'modal-expire-confirm')"
+      class="ios-modal-backdrop hidden fixed inset-0 z-50 items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="ios-modal-panel w-full max-w-sm rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe shadow-2xl text-center">
+        <div class="w-10 h-1.5 rounded-full bg-current opacity-20 mx-auto mb-3 sm:hidden"></div>
+        <div class="w-12 h-12 rounded-full bg-amber-500/15 text-amber-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="calendar-x-2" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-lg font-bold text-t-primary">確定標記活動告吹？</h3>
+        <p class="text-xs text-t-muted mt-2 leading-relaxed">
+          告吹後所有參與者將無法再修改時間，活動會保留於頁面並歸類為已過期，大家仍可查閱歷史熱力圖與當日名單。
+        </p>
+        <div class="grid grid-cols-2 gap-3 mt-6">
+          <button onclick="closeModal('modal-expire-confirm')"
+            class="py-3 rounded-2xl theme-input text-t-secondary font-semibold text-sm tap-spring">
+            再夾多次
+          </button>
+          <button onclick="confirmExpireEvent()"
+            class="py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-md shadow-amber-600/20 tap-spring">
+            確定告吹
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 8：分享圖片預覽彈窗 ==================== -->
+    <div id="modal-share-preview" onclick="handleBackdropClick(event, 'modal-share-preview')"
+      class="ios-modal-backdrop hidden fixed inset-0 z-50 items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="ios-modal-panel w-full max-w-lg rounded-t-[2rem] sm:rounded-[2rem] p-5 sm:p-6 pb-safe shadow-2xl flex flex-col max-h-[92vh]">
+        <div class="w-10 h-1.5 rounded-full bg-current opacity-20 mx-auto mb-3 sm:hidden"></div>
+        <div class="flex items-center justify-between pb-3 border-b border-t-subtle">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-t-primary">已拍板活動分享圖片</h3>
+            <p class="text-xs text-t-muted">可貼上至群組，或長按／點擊下方按鈕儲存圖片</p>
+          </div>
+          <button onclick="closeModal('modal-share-preview')" class="p-2 rounded-full theme-input text-t-muted hover:text-t-primary tap-spring">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto modal-scroll-area py-4 flex items-start justify-center">
+          <img id="share-preview-img" src="" alt="活動分享圖片預覽"
+            class="w-full rounded-2xl shadow-lg border border-t-subtle select-auto" />
+        </div>
+
+        <div class="pt-3 border-t border-t-subtle grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="copyShareImageToClipboard()"
+            class="py-3 px-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm tap-spring flex items-center justify-center gap-1.5 shadow-md shadow-brand-600/20">
+            <i data-lucide="copy" class="w-4 h-4 shrink-0"></i>
+            <span>再次複製到剪貼板</span>
+          </button>
+          <button type="button" onclick="downloadShareImage()"
+            class="py-3 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm tap-spring flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20">
+            <i data-lucide="download" class="w-4 h-4 shrink-0"></i>
+            <span>儲存圖片 (.png)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- ==================== JAVASCRIPT 邏輯核心 ==================== -->
@@ -1030,12 +1164,20 @@
       Wing: 'bg-rose-500'
     };
 
+    // 24 個精選常用個人 Emoji 頭像
+    const PRESET_EMOJIS = [
+      '😀', '😎', '🥳', '🦊', '🐱', '🐶', '🐻', '🐼',
+      '🦄', '🐸', '🥑', '🍕', '☕', '✈️', '🏕️', '🎮',
+      '⚽', '🎵', '✨', '🔥', '🌸', '🚀', '🧋', '🐙'
+    ];
+
     // 預設偏好設定結構
     function getDefaultPreferences() {
       return {
-        theme: 'light',             // 'light' | 'dark' | 'eyecare'
-        defaultAvailStatus: 'NONE', // 'NONE' | 'FREE' | 'BUSY'
-        weekStart: 'SUN',           // 'SUN' | 'MON'
+        theme: 'light',               // 'light' | 'dark' | 'eyecare'
+        defaultAvailStatus: 'NONE',   // 'NONE' | 'FREE' | 'LEAVE' | 'BUSY'
+        weekStart: 'SUN',             // 'SUN' | 'MON'
+        notificationsEnabled: false,  // 推播通知開關偏好
         weeklyTemplate: {
           1: { status: 'NONE', time_note: '' },
           2: { status: 'NONE', time_note: '' },
@@ -1055,7 +1197,7 @@
       rememberMe: true,             // 記住登入狀態旗標
       selectedLoginUser: ALL_USERS[0],
       currentView: 'home',          // 'home' | 'detail' | 'notifications' | 'settings'
-      homeFilter: 'ALL',            // 'ALL' | 'ACTIVE' | 'DECIDED'
+      homeFilter: 'ALL',            // 'ALL' | 'ACTIVE' | 'DECIDED' | 'EXPIRED'
       selectedEventId: null,
       selectedHeatmapDate: null,
       heatmapViewMode: 'count',     // 'self' | 'count' | 'names'
@@ -1067,10 +1209,14 @@
       draftDecidedDates: new Set(),
       fontScale: 100,
       preferences: getDefaultPreferences(),
+      userAvatars: {},              // { [username]: '🦊' }
       eventReminders: {},           // { [event_id]: true }
       eventMetaLocal: {},           // { [event_id]: { meetup_time, meetup_location } }
       lastSyncedAt: null,           // Timestamp (ms)
-      isOfflineFallback: false      // 目前是否顯示離線快取
+      isOfflineFallback: false,     // 目前是否顯示離線快取
+      lastShareBlob: null,          // 最近生成的分享圖片 Blob
+      lastShareDataUrl: '',         // 最近生成的分享圖片 DataURL
+      lastShareFilename: 'meetup.png'
     };
 
     // 滾動防穿透鎖定控制變數
@@ -1082,6 +1228,7 @@
     document.addEventListener('DOMContentLoaded', async () => {
       initFontScale();
       loadPreferences();
+      loadUserAvatars();
       loadReminders();
       loadLocalEventMeta();
       initModalSwipeGestures();
@@ -1160,7 +1307,6 @@
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || !Array.isArray(parsed.events)) return null;
-        // 若快取有記錄 username，必須完全吻合；舊版無 username 欄位時也允許回填當前使用者
         if (parsed.username && expectedUsername && parsed.username !== expectedUsername) {
           return null;
         }
@@ -1182,6 +1328,9 @@
       state.participants = cache.participants || [];
       state.availability = cache.availability || [];
       state.notifications = cache.notifications || [];
+      if (cache.avatars && typeof cache.avatars === 'object') {
+        mergeCloudAvatars(cache.avatars);
+      }
       state.lastSyncedAt = cache.synced_at || null;
       state.isOfflineFallback = true;
 
@@ -1197,8 +1346,9 @@
       const avatarEl = document.getElementById('verifying-avatar');
       const nameEl = document.getElementById('verifying-name');
 
-      avatarEl.textContent = savedAuth.username[0] || '?';
-      avatarEl.className = `w-16 h-16 rounded-2xl ${USER_COLORS[savedAuth.username] || 'bg-brand-600'} text-white font-bold text-2xl flex items-center justify-center mx-auto mb-4 shadow-lg`;
+      const avatarDisp = getUserAvatarDisplay(savedAuth.username);
+      avatarEl.textContent = avatarDisp.content;
+      avatarEl.className = `w-16 h-16 rounded-2xl ${USER_COLORS[savedAuth.username] || 'bg-brand-600'} text-white font-bold ${avatarDisp.isEmoji ? 'text-3xl' : 'text-2xl'} flex items-center justify-center mx-auto mb-4 shadow-lg`;
       nameEl.textContent = savedAuth.username;
       overlay.classList.remove('hidden');
       lucide.createIcons();
@@ -1221,7 +1371,6 @@
         overlay.classList.add('hidden');
         enterAppShell();
       } catch (err) {
-        // 若是網路不穩/離線錯誤（非伺服器明確拒絕密碼），優先嘗試本機快取安全回填
         if (err && err.isNetworkError) {
           const restored = restoreFromOfflineCache(savedAuth.username, {
             username: savedAuth.username,
@@ -1237,7 +1386,6 @@
           }
         }
 
-        // 密碼已更改、驗證被拒，或無任何本機快取 -> 清除憑證並退回登入畫面
         clearStoredAuthCredentials(true);
         state.currentUser = null;
         state.sessionPassword = '';
@@ -1261,6 +1409,122 @@
           await OneSignal.login(username);
         } catch (e) {}
       });
+    }
+
+    // ==================== 個人 Emoji 頭像核心邏輯 ====================
+    function loadUserAvatars() {
+      try {
+        const raw = localStorage.getItem('meetup_user_avatars');
+        state.userAvatars = raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        state.userAvatars = {};
+      }
+    }
+
+    function saveUserAvatars() {
+      try {
+        localStorage.setItem('meetup_user_avatars', JSON.stringify(state.userAvatars));
+      } catch (e) {}
+    }
+
+    function mergeCloudAvatars(avatarsObj) {
+      if (!avatarsObj || typeof avatarsObj !== 'object') return;
+      let changed = false;
+      Object.entries(avatarsObj).forEach(([uname, emoji]) => {
+        if (emoji && typeof emoji === 'string' && emoji.trim()) {
+          if (state.userAvatars[uname] !== emoji.trim()) {
+            state.userAvatars[uname] = emoji.trim();
+            changed = true;
+          }
+        }
+      });
+      if (changed) saveUserAvatars();
+    }
+
+    // 全站統一頭像渲染函式：有設定 Emoji 顯示 Emoji，否則顯示英文字母首字
+    function getUserAvatarDisplay(username) {
+      const emoji = state.userAvatars && state.userAvatars[username];
+      if (emoji && String(emoji).trim()) {
+        return { isEmoji: true, content: String(emoji).trim() };
+      }
+      return { isEmoji: false, content: username ? username[0] : '?' };
+    }
+
+    // 擷取單一完整字素（正確處理複合 Emoji，如 ✈️、🏕️、👨‍💻）
+    function extractFirstGrapheme(str) {
+      const trimmed = String(str || '').trim();
+      if (!trimmed) return '';
+      if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+        const seg = new Intl.Segmenter('zh-Hant', { granularity: 'grapheme' });
+        const first = seg.segment(trimmed)[Symbol.iterator]().next().value;
+        return first ? first.segment : '';
+      }
+      return Array.from(trimmed)[0] || '';
+    }
+
+    async function setMyEmojiAvatar(emojiStr) {
+      if (!state.currentUser) return;
+      const username = state.currentUser.username;
+      const clean = extractFirstGrapheme(emojiStr);
+
+      if (clean) {
+        state.userAvatars[username] = clean;
+      } else {
+        delete state.userAvatars[username];
+      }
+      saveUserAvatars();
+      updateSettingsUI();
+      renderLoginUserGrid();
+      if (state.currentView === 'home') renderHomeView();
+      if (state.currentView === 'detail') renderDetailView();
+
+      showToast(clean ? `個人頭像已更新為 ${clean}` : '已恢復為預設字母頭像', 'success');
+
+      // 預留雲端同步接口：若後端未實作 updateAvatar 則靜默降級為本機保存
+      try {
+        await callApi({
+          action: 'updateAvatar',
+          username,
+          avatar: clean
+        }, false, true);
+      } catch (e) {
+        // 靜默降級，不干擾使用者體驗
+      }
+    }
+
+    function applyCustomEmojiInput() {
+      const input = document.getElementById('input-custom-emoji');
+      if (!input) return;
+      const val = extractFirstGrapheme(input.value);
+      if (!val) {
+        showToast('請輸入一個 Emoji', 'error');
+        return;
+      }
+      input.value = '';
+      setMyEmojiAvatar(val);
+    }
+
+    function resetMyEmojiAvatar() {
+      setMyEmojiAvatar('');
+    }
+
+    function renderEmojiPickerGrid() {
+      const grid = document.getElementById('emoji-picker-grid');
+      if (!grid || !state.currentUser) return;
+      const currentEmoji = state.userAvatars[state.currentUser.username] || '';
+
+      grid.innerHTML = PRESET_EMOJIS.map(emoji => {
+        const isSelected = currentEmoji === emoji;
+        return `
+          <button type="button" onclick="setMyEmojiAvatar('${emoji}')"
+            class="h-10 rounded-xl border-2 text-lg flex items-center justify-center tap-spring ${
+              isSelected ? 'border-brand-600 shadow-xs' : 'border-transparent theme-subtle hover:opacity-90'
+            }"
+            style="${isSelected ? 'background-color: var(--accent-soft);' : ''}">
+            ${emoji}
+          </button>
+        `;
+      }).join('');
     }
 
     // ==================== 偏好設定、本地活動擴充中繼資料、主題與字體 ====================
@@ -1330,7 +1594,6 @@
         if (!evt.meetup_location && local && local.meetup_location) {
           evt.meetup_location = local.meetup_location;
         }
-        // 若雲端有回傳最新值，亦同步寫入本機備份
         if (evt.meetup_time || evt.meetup_location) {
           saveLocalEventMeta(evt.event_id, evt.meetup_time || '', evt.meetup_location || '');
         }
@@ -1369,8 +1632,13 @@
       state.preferences.defaultAvailStatus = status;
       savePreferences();
       updateSettingsUI();
-      const map = { NONE: '未決定 (空白)', FREE: '預設得閒', BUSY: '預設唔得閒' };
-      showToast(`未填寫日期預設狀態：${map[status]}`, 'info');
+      const map = {
+        NONE: '未決定 (空白)',
+        FREE: '預設得閒',
+        LEAVE: '預設可以攞假',
+        BUSY: '預設唔得閒'
+      };
+      showToast(`未填寫日期預設狀態：${map[status] || status}`, 'info');
     }
 
     function initFontScale() {
@@ -1403,6 +1671,135 @@
 
     function saveReminders() {
       localStorage.setItem('meetup_event_reminders', JSON.stringify(state.eventReminders));
+    }
+
+    // ==================== 通知設定開關（與 OneSignal SDK v16 & 瀏覽器權限連動） ====================
+    function renderNotificationSwitchUI(isEnabled, statusMessage) {
+      const btn = document.getElementById('toggle-notifications');
+      const knob = document.getElementById('toggle-notifications-knob');
+      const statusEl = document.getElementById('notif-setting-status-text');
+      if (statusEl && statusMessage) {
+        statusEl.textContent = statusMessage;
+      }
+      if (!btn || !knob) return;
+
+      if (isEnabled) {
+        btn.classList.remove('bg-slate-300');
+        btn.classList.add('bg-brand-600');
+        btn.setAttribute('aria-checked', 'true');
+        knob.classList.remove('translate-x-0');
+        knob.classList.add('translate-x-5');
+      } else {
+        btn.classList.remove('bg-brand-600');
+        btn.classList.add('bg-slate-300');
+        btn.setAttribute('aria-checked', 'false');
+        knob.classList.remove('translate-x-5');
+        knob.classList.add('translate-x-0');
+      }
+    }
+
+    function syncNotificationSettingsStatus() {
+      const prefEnabled = Boolean(state.preferences.notificationsEnabled);
+      const hasNotifApi = typeof window !== 'undefined' && 'Notification' in window;
+      const perm = hasNotifApi ? Notification.permission : 'unsupported';
+
+      let statusText = '已關閉通知';
+      let effectiveOn = prefEnabled;
+
+      if (!hasNotifApi) {
+        statusText = prefEnabled ? '已開啟推播通知（裝置狀態依系統而定）' : '已關閉通知';
+      } else if (perm === 'denied') {
+        statusText = '瀏覽器已封鎖通知權限（請於瀏覽器或系統設定允許）';
+        effectiveOn = false;
+      } else if (perm === 'default') {
+        statusText = prefEnabled ? '瀏覽器尚未授權（請點擊開關進行授權）' : '瀏覽器尚未授權';
+        effectiveOn = false;
+      } else if (perm === 'granted') {
+        statusText = prefEnabled ? '已開啟推播通知' : '已關閉通知';
+      }
+
+      renderNotificationSwitchUI(effectiveOn, statusText);
+
+      // 嘗試向 OneSignal 同步實際訂閱狀態
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      OneSignalDeferred.push(async function(OneSignal) {
+        try {
+          const optedIn = Boolean(OneSignal?.User?.PushSubscription?.optedIn);
+          if (perm === 'granted') {
+            state.preferences.notificationsEnabled = optedIn;
+            savePreferences();
+            renderNotificationSwitchUI(optedIn, optedIn ? '已開啟推播通知' : '已關閉通知');
+          }
+        } catch (e) {}
+      });
+    }
+
+    async function handleToggleNotifications() {
+      const nextVal = !Boolean(state.preferences.notificationsEnabled);
+
+      if (nextVal) {
+        // 嘗試開啟通知：請求瀏覽器權限 + OneSignal requestPermission & optIn
+        let granted = true;
+        if ('Notification' in window) {
+          if (Notification.permission === 'denied') {
+            state.preferences.notificationsEnabled = false;
+            savePreferences();
+            renderNotificationSwitchUI(false, '瀏覽器已封鎖通知權限（請於瀏覽器或系統設定允許）');
+            showToast('瀏覽器已封鎖通知，請到裝置設定手動開啟權限', 'error');
+            return;
+          }
+          if (Notification.permission === 'default') {
+            try {
+              const resPerm = await Notification.requestPermission();
+              granted = resPerm === 'granted';
+            } catch (e) {
+              granted = false;
+            }
+          }
+        }
+
+        if (!granted) {
+          state.preferences.notificationsEnabled = false;
+          savePreferences();
+          renderNotificationSwitchUI(false, '瀏覽器尚未授權');
+          showToast('尚未取得瀏覽器通知授權', 'info');
+          return;
+        }
+
+        state.preferences.notificationsEnabled = true;
+        savePreferences();
+        renderNotificationSwitchUI(true, '已開啟推播通知');
+
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function(OneSignal) {
+          try {
+            if (OneSignal.Notifications && OneSignal.Notifications.requestPermission) {
+              await OneSignal.Notifications.requestPermission();
+            }
+            if (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optIn) {
+              await OneSignal.User.PushSubscription.optIn();
+            }
+          } catch (e) {}
+        });
+
+        showToast('已開啟推播通知！', 'success');
+      } else {
+        // 關閉通知：OneSignal optOut
+        state.preferences.notificationsEnabled = false;
+        savePreferences();
+        renderNotificationSwitchUI(false, '已關閉通知');
+
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function(OneSignal) {
+          try {
+            if (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optOut) {
+              await OneSignal.User.PushSubscription.optOut();
+            }
+          } catch (e) {}
+        });
+
+        showToast('已關閉推播通知', 'info');
+      }
     }
 
     // ==================== API 通訊核心 (保留 text/plain 避開 CORS 預檢) ====================
@@ -1528,8 +1925,10 @@
 
     function renderLoginUserGrid() {
       const grid = document.getElementById('login-user-grid');
+      if (!grid) return;
       grid.innerHTML = ALL_USERS.map(user => {
         const isSelected = state.selectedLoginUser === user;
+        const av = getUserAvatarDisplay(user);
         return `
           <button type="button" onclick="selectLoginUser('${user}')"
             class="flex flex-col items-center p-2.5 rounded-2xl border-2 tap-spring ${
@@ -1538,8 +1937,8 @@
                 : 'border-transparent theme-subtle hover:opacity-90'
             }"
             style="${isSelected ? 'background-color: var(--accent-soft);' : ''}">
-            <div class="w-10 h-10 rounded-full ${USER_COLORS[user]} text-white font-bold text-sm flex items-center justify-center mb-1.5 shadow-xs">
-              ${user[0]}
+            <div class="w-10 h-10 rounded-full ${USER_COLORS[user]} text-white font-bold ${av.isEmoji ? 'text-xl' : 'text-sm'} flex items-center justify-center mb-1.5 shadow-xs">
+              ${escapeHtml(av.content)}
             </div>
             <span class="text-xs font-bold truncate max-w-full ${isSelected ? 'text-brand-600' : 'text-t-primary'}">${user}</span>
           </button>
@@ -1661,7 +2060,7 @@
         const res = await callApi({
           action: 'syncAll',
           username: state.currentUser.username
-        }, true, true); // silentError = true，由以下邏輯統一處理離線快取回填與提示
+        }, true, true);
 
         if (res.user) {
           state.currentUser = res.user;
@@ -1672,7 +2071,6 @@
           showToast('已同步最新雲端資料', 'success');
         }
       } catch (e) {
-        // 離線或網路不穩時的快取自動回填 (Fallback)
         let usedCache = false;
         if (state.events.length === 0) {
           usedCache = restoreFromOfflineCache(state.currentUser.username);
@@ -1697,28 +2095,35 @@
       }
     }
 
+    function persistCloudCacheLocal() {
+      try {
+        localStorage.setItem('meetup_cloud_cache', JSON.stringify({
+          username: state.currentUser ? state.currentUser.username : '',
+          user: state.currentUser,
+          synced_at: state.lastSyncedAt || Date.now(),
+          events: state.events,
+          participants: state.participants,
+          availability: state.availability,
+          notifications: state.notifications,
+          avatars: state.userAvatars
+        }));
+      } catch (e) {}
+    }
+
     function applyCloudData(data) {
       if (data.events) state.events = data.events;
       if (data.participants) state.participants = data.participants;
       if (data.availability) state.availability = data.availability;
       if (data.notifications) state.notifications = data.notifications;
+      if (data.avatars && typeof data.avatars === 'object') {
+        mergeCloudAvatars(data.avatars);
+      }
 
       mergeLocalEventMetaIntoEvents();
       state.lastSyncedAt = Date.now();
       state.isOfflineFallback = false;
 
-      // 儲存活動快取（含對應使用者名稱與狀態）以供離線 Fallback 及清除快取管理
-      try {
-        localStorage.setItem('meetup_cloud_cache', JSON.stringify({
-          username: state.currentUser ? state.currentUser.username : '',
-          user: state.currentUser,
-          synced_at: state.lastSyncedAt,
-          events: state.events,
-          participants: state.participants,
-          availability: state.availability,
-          notifications: state.notifications
-        }));
-      } catch (e) {}
+      persistCloudCacheLocal();
 
       updateNotificationBadge();
       updateSettingsUI();
@@ -1851,19 +2256,22 @@
           .map(p => p.event_id)
       );
 
+      // 保留 ACTIVE、DECIDED 與 EXPIRED（活動告吹／已過期）於主頁
       const allVisibleEvents = state.events
-        .filter(e => myAcceptedEventIds.has(e.event_id) && (e.status === 'ACTIVE' || e.status === 'DECIDED'))
+        .filter(e => myAcceptedEventIds.has(e.event_id) && (e.status === 'ACTIVE' || e.status === 'DECIDED' || e.status === 'EXPIRED'))
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
       const activeCount = allVisibleEvents.filter(e => e.status === 'ACTIVE').length;
       const decidedCount = allVisibleEvents.filter(e => e.status === 'DECIDED').length;
+      const expiredCount = allVisibleEvents.filter(e => e.status === 'EXPIRED').length;
 
-      // 渲染輕量級篩選膠囊
+      // 渲染輕量級篩選膠囊：全部 / 夾時間中 / 已拍板 / 已過期
       if (pillsContainer) {
         const filters = [
           { key: 'ALL', label: '全部', count: allVisibleEvents.length },
           { key: 'ACTIVE', label: '夾時間中', count: activeCount },
-          { key: 'DECIDED', label: '已拍板', count: decidedCount }
+          { key: 'DECIDED', label: '已拍板', count: decidedCount },
+          { key: 'EXPIRED', label: '已過期', count: expiredCount }
         ];
         pillsContainer.innerHTML = filters.map(f => {
           const isSelected = state.homeFilter === f.key;
@@ -1887,15 +2295,17 @@
       const filteredEvents = allVisibleEvents.filter(e => {
         if (state.homeFilter === 'ACTIVE') return e.status === 'ACTIVE';
         if (state.homeFilter === 'DECIDED') return e.status === 'DECIDED';
+        if (state.homeFilter === 'EXPIRED') return e.status === 'EXPIRED';
         return true;
       });
 
       if (filteredEvents.length === 0) {
-        const emptyMsg = state.homeFilter === 'ACTIVE'
-          ? '目前沒有正在夾時間的行程'
-          : state.homeFilter === 'DECIDED'
-            ? '目前尚未有已拍板定案的行程'
-            : '暫時未有已加入的出街行程';
+        const emptyMap = {
+          ACTIVE: '目前沒有正在夾時間的行程',
+          DECIDED: '目前尚未有已拍板定案的行程',
+          EXPIRED: '目前沒有已過期或告吹的行程',
+          ALL: '暫時未有已加入的出街行程'
+        };
         const emptySub = state.homeFilter === 'ALL'
           ? '點擊右上角「+ 約出街」發起第一個聚會吧！'
           : '切換上方篩選標籤查看其他行程';
@@ -1905,7 +2315,7 @@
             <div class="w-16 h-16 rounded-3xl theme-card text-t-muted flex items-center justify-center mx-auto mb-4">
               <i data-lucide="calendar-off" class="w-8 h-8"></i>
             </div>
-            <p class="text-sm font-bold text-t-secondary">${emptyMsg}</p>
+            <p class="text-sm font-bold text-t-secondary">${emptyMap[state.homeFilter] || emptyMap.ALL}</p>
             <p class="text-xs text-t-muted mt-1">${emptySub}</p>
           </div>
         `;
@@ -1916,20 +2326,25 @@
       container.innerHTML = filteredEvents.map(evt => {
         const evtParts = state.participants.filter(p => p.event_id === evt.event_id && p.invite_status === 'ACCEPTED');
         const isDecided = evt.status === 'DECIDED' && evt.decided_dates && evt.decided_dates.length > 0;
+        const isExpired = evt.status === 'EXPIRED';
         const hasReminder = Boolean(state.eventReminders[evt.event_id]);
         const meta = getEventMeetupMeta(evt);
 
+        let statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/15 text-brand-600">夾時間中</span>`;
+        if (isDecided) {
+          statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600">已拍板定案</span>`;
+        } else if (isExpired) {
+          statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-500/20 text-slate-500">活動告吹 / 已過期</span>`;
+        }
+
         return `
           <div onclick="navigateTo('detail', '${evt.event_id}')"
-            class="theme-card rounded-3xl p-5 hover:border-brand-500/50 cursor-pointer tap-spring">
+            class="theme-card rounded-3xl p-5 hover:border-brand-500/50 cursor-pointer tap-spring ${isExpired ? 'opacity-85' : ''}">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                   <h3 class="text-base font-bold text-t-primary">${escapeHtml(evt.title)}</h3>
-                  ${isDecided
-                    ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600">已拍板定案</span>`
-                    : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/15 text-brand-600">夾時間中</span>`
-                  }
+                  ${statusBadge}
                 </div>
                 <p class="text-xs text-t-muted mt-1.5 flex items-center gap-1.5">
                   <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>
@@ -1940,6 +2355,13 @@
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
               </div>
             </div>
+
+            ${isExpired ? `
+              <div class="mt-3 p-2.5 rounded-2xl bg-slate-500/10 border border-slate-500/20 text-xs text-t-secondary flex items-center gap-2">
+                <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+                <span>此活動已告吹並鎖定時間編輯，點擊可查閱歷史紀錄</span>
+              </div>
+            ` : ''}
 
             ${isDecided ? `
               <div class="mt-3 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2">
@@ -1985,11 +2407,14 @@
             <div class="mt-4 pt-3 border-t border-t-subtle flex items-center justify-between">
               <span class="text-xs text-t-muted">發起人：<strong class="text-t-secondary">${evt.creator}</strong></span>
               <div class="flex -space-x-1.5">
-                ${evtParts.map(p => `
-                  <div title="${p.username}" class="w-6 h-6 rounded-full ${USER_COLORS[p.username] || 'bg-slate-500'} text-white text-[10px] font-bold flex items-center justify-center ring-2" style="--tw-ring-color: var(--bg-card);">
-                    ${p.username[0]}
-                  </div>
-                `).join('')}
+                ${evtParts.map(p => {
+                  const av = getUserAvatarDisplay(p.username);
+                  return `
+                    <div title="${p.username}" class="w-6 h-6 rounded-full ${USER_COLORS[p.username] || 'bg-slate-500'} text-white ${av.isEmoji ? 'text-xs' : 'text-[10px]'} font-bold flex items-center justify-center ring-2" style="--tw-ring-color: var(--bg-card);">
+                      ${escapeHtml(av.content)}
+                    </div>
+                  `;
+                }).join('')}
               </div>
             </div>
           </div>
@@ -2010,17 +2435,20 @@
 
       const others = ALL_USERS.filter(u => u !== state.currentUser.username);
       const grid = document.getElementById('create-invitees-grid');
-      grid.innerHTML = others.map(user => `
-        <label class="cursor-pointer select-none">
-          <input type="checkbox" name="invitee" value="${user}" checked class="peer hidden" />
-          <div class="p-2.5 rounded-2xl border-2 border-transparent theme-subtle peer-checked:border-brand-600 flex items-center gap-2 tap-spring">
-            <div class="w-7 h-7 rounded-full ${USER_COLORS[user]} text-white text-xs font-bold flex items-center justify-center shrink-0">
-              ${user[0]}
+      grid.innerHTML = others.map(user => {
+        const av = getUserAvatarDisplay(user);
+        return `
+          <label class="cursor-pointer select-none">
+            <input type="checkbox" name="invitee" value="${user}" checked class="peer hidden" />
+            <div class="p-2.5 rounded-2xl border-2 border-transparent theme-subtle peer-checked:border-brand-600 flex items-center gap-2 tap-spring">
+              <div class="w-7 h-7 rounded-full ${USER_COLORS[user]} text-white ${av.isEmoji ? 'text-sm' : 'text-xs'} font-bold flex items-center justify-center shrink-0">
+                ${escapeHtml(av.content)}
+              </div>
+              <span class="text-xs font-bold text-t-primary truncate">${user}</span>
             </div>
-            <span class="text-xs font-bold text-t-primary truncate">${user}</span>
-          </div>
-        </label>
-      `).join('');
+          </label>
+        `;
+      }).join('');
 
       openModal('modal-create-event');
     }
@@ -2116,7 +2544,7 @@
       }
     }
 
-    // 計算活動最佳夾期推薦（Top 1~3）
+    // 計算活動最佳夾期推薦（Top 1~3），LEAVE 權重等同 PARTIAL (+1.6)
     function computeBestDates(evt, acceptedUsernames) {
       const dates = getDatesBetween(evt.start_date, evt.end_date);
       const total = acceptedUsernames.length;
@@ -2130,23 +2558,26 @@
         const recs = evtAvail.filter(a => a.date === dateStr);
         let freeCount = 0;
         let partialCount = 0;
+        let leaveCount = 0;
         let busyCount = 0;
 
         recs.forEach(r => {
           if (r.status === 'FREE') freeCount++;
           else if (r.status === 'PARTIAL') partialCount++;
+          else if (r.status === 'LEAVE') leaveCount++;
           else if (r.status === 'BUSY') busyCount++;
         });
 
-        // 權重計分：全日得閒最高 (+3)，部分得閒次之 (+1.6)，唔得閒扣分 (-1.5)
-        const score = freeCount * 3 + partialCount * 1.6 - busyCount * 1.5;
+        // 權重計分：全日得閒最高 (+3)，部分得閒與可以攞假均為 (+1.6)，唔得閒扣分 (-1.5)
+        const score = freeCount * 3 + (partialCount + leaveCount) * 1.6 - busyCount * 1.5;
         const isAllFree = total > 0 && freeCount === total;
-        const availCount = freeCount + partialCount;
+        const availCount = freeCount + partialCount + leaveCount;
 
         return {
           date: dateStr,
           freeCount,
           partialCount,
+          leaveCount,
           busyCount,
           availCount,
           total,
@@ -2155,14 +2586,15 @@
         };
       });
 
-      // 只推薦至少有 1 人得閒（全日或部分）的日期
       return scored
         .filter(item => item.availCount > 0)
         .sort((a, b) => {
           if (a.isAllFree !== b.isAllFree) return a.isAllFree ? -1 : 1;
           if (b.score !== a.score) return b.score - a.score;
           if (b.freeCount !== a.freeCount) return b.freeCount - a.freeCount;
-          if (b.partialCount !== a.partialCount) return b.partialCount - a.partialCount;
+          if ((b.partialCount + b.leaveCount) !== (a.partialCount + a.leaveCount)) {
+            return (b.partialCount + b.leaveCount) - (a.partialCount + a.leaveCount);
+          }
           if (a.busyCount !== b.busyCount) return a.busyCount - b.busyCount;
           return a.date.localeCompare(b.date);
         })
@@ -2238,10 +2670,11 @@
                   <div class="text-sm font-extrabold text-t-primary leading-tight">
                     ${item.date.slice(5)} <span class="text-xs font-semibold text-t-muted">(${wd})</span>
                   </div>
-                  <div class="text-[11px] font-semibold text-t-secondary mt-1">
+                  <div class="text-[11px] font-semibold text-t-secondary mt-1 flex flex-wrap items-center gap-x-1">
                     <span class="text-emerald-600 font-bold">${item.freeCount} 全日</span>
-                    ${item.partialCount > 0 ? ` · <span class="text-amber-600 font-bold">${item.partialCount} 部分</span>` : ''}
-                    <span class="text-t-muted"> / ${item.total}人</span>
+                    ${item.partialCount > 0 ? `<span>·</span><span class="text-amber-600 font-bold">${item.partialCount} 部分</span>` : ''}
+                    ${item.leaveCount > 0 ? `<span>·</span><span class="text-sky-600 font-bold">${item.leaveCount} 攞假</span>` : ''}
+                    <span class="text-t-muted">/ ${item.total}人</span>
                   </div>
                 </div>
               </button>
@@ -2265,6 +2698,7 @@
       const acceptedUsernames = acceptedParts.map(p => p.username);
 
       const isDecided = evt.status === 'DECIDED' && evt.decided_dates && evt.decided_dates.length > 0;
+      const isExpired = evt.status === 'EXPIRED';
       const hasReminder = Boolean(state.eventReminders[evt.event_id]);
       const meta = getEventMeetupMeta(evt);
       const progress = getParticipantFillProgress(evt, acceptedUsernames);
@@ -2272,15 +2706,29 @@
         ? Math.round((progress.filled.length / acceptedUsernames.length) * 100)
         : 0;
 
-      // 1. 渲染資訊摘要卡（包含集合時間/地點、填寫進度與一鍵複製催填）
+      let statusPillHtml = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-500/15 text-brand-600">收集時間中</span>`;
+      if (isDecided) {
+        statusPillHtml = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600">已決定日期</span>`;
+      } else if (isExpired) {
+        statusPillHtml = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-500/20 text-slate-500">活動告吹 / 已過期</span>`;
+      }
+
+      // 1. 渲染資訊摘要卡
       document.getElementById('detail-info-card').innerHTML = `
         <div class="flex items-center justify-between gap-2 mb-3">
           <span class="text-xs font-medium text-t-muted">發起人：<strong class="text-t-primary">${evt.creator}</strong></span>
-          ${isDecided
-            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600">已決定日期</span>`
-            : `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-500/15 text-brand-600">收集時間中</span>`
-          }
+          ${statusPillHtml}
         </div>
+
+        ${isExpired ? `
+          <div class="mb-4 p-3.5 rounded-2xl bg-slate-500/10 border border-slate-500/25 flex items-start gap-2.5 text-xs text-t-secondary">
+            <i data-lucide="calendar-x-2" class="w-4 h-4 text-slate-500 shrink-0 mt-0.5"></i>
+            <div>
+              <p class="font-bold text-t-primary">活動已告吹（已過期）</p>
+              <p class="text-t-muted mt-0.5 leading-relaxed">所有參與者的時間已鎖定，無法再作修改；仍可瀏覽下方歷史熱力圖與單日名單。</p>
+            </div>
+          </div>
+        ` : ''}
 
         ${isDecided ? `
           <div class="mb-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2.5">
@@ -2392,24 +2840,64 @@
         ` : ''}
       `;
 
-      // 2. 渲染最佳夾期智慧推薦
+      // 2. 更新「編輯我的時間」與「分享圖片」按鈕狀態
+      const editBtn = document.getElementById('btn-edit-availability');
+      const editBtnText = document.getElementById('btn-edit-availability-text');
+      if (editBtn && editBtnText) {
+        if (isExpired) {
+          editBtn.disabled = true;
+          editBtn.className = 'flex-1 min-w-[160px] py-3.5 px-4 rounded-2xl theme-input text-t-muted font-semibold text-sm cursor-not-allowed opacity-70 flex items-center justify-center gap-2';
+          editBtnText.textContent = '時間已鎖定（已告吹）';
+        } else {
+          editBtn.disabled = false;
+          editBtn.className = 'flex-1 min-w-[160px] py-3.5 px-4 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-lg shadow-brand-600/20 tap-spring flex items-center justify-center gap-2';
+          editBtnText.textContent = '編輯我的時間';
+        }
+      }
+
+      const shareBtn = document.getElementById('btn-share-image');
+      if (shareBtn) {
+        if (isDecided) {
+          shareBtn.className = 'py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-lg shadow-emerald-600/20 tap-spring flex items-center justify-center gap-2 shrink-0';
+        } else {
+          shareBtn.className = 'py-3.5 px-4 rounded-2xl theme-card text-t-muted hover:text-t-secondary font-semibold text-sm tap-spring flex items-center justify-center gap-2 shrink-0 opacity-80';
+        }
+      }
+
+      // 3. 渲染最佳夾期智慧推薦
       renderBestDatesBanner(evt, acceptedUsernames);
 
-      // 3. 發起人控制區
+      // 4. 發起人控制區
       const creatorCard = document.getElementById('creator-controls-card');
+      const creatorDesc = document.getElementById('creator-controls-desc');
+      const btnDecide = document.getElementById('btn-creator-decide');
+      const btnExpire = document.getElementById('btn-creator-expire');
+      const actionsGrid = document.getElementById('creator-controls-actions');
+
       if (evt.creator === state.currentUser.username) {
         creatorCard.classList.remove('hidden');
+        if (isExpired) {
+          creatorDesc.textContent = '此活動已標記為告吹（已過期）並鎖定時間。你仍可選擇完全取消並從所有成員主頁移除。';
+          btnDecide.classList.add('hidden');
+          btnExpire.classList.add('hidden');
+          actionsGrid.className = 'grid grid-cols-1 gap-2.5 pt-1';
+        } else {
+          creatorDesc.textContent = '當大家填好時間後，你可以拍板決定最終出街日期、標記活動告吹，或取消整個行程。';
+          btnDecide.classList.remove('hidden');
+          btnExpire.classList.remove('hidden');
+          actionsGrid.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1';
+        }
       } else {
         creatorCard.classList.add('hidden');
       }
 
-      // 4. 渲染熱力圖圖例與月曆
+      // 5. 渲染熱力圖圖例與月曆
       renderHeatmapLegend();
       renderHeatmapCalendars(evt, acceptedUsernames);
       lucide.createIcons();
     }
 
-    // 一鍵複製夾期進度／催填文字（適合貼去 WhatsApp / Telegram）
+    // 一鍵複製夾期進度／催填文字（同步統計「可以攞假」人數）
     async function copyEventSummaryText(eventId) {
       const evt = state.events.find(e => e.event_id === eventId);
       if (!evt) return;
@@ -2419,6 +2907,7 @@
       const pendingUsernames = evtParts.filter(p => p.invite_status === 'PENDING').map(p => p.username);
       const progress = getParticipantFillProgress(evt, acceptedUsernames);
       const isDecided = evt.status === 'DECIDED' && evt.decided_dates && evt.decided_dates.length > 0;
+      const isExpired = evt.status === 'EXPIRED';
       const meta = getEventMeetupMeta(evt);
       const topDates = computeBestDates(evt, acceptedUsernames);
       const weekdayNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
@@ -2428,7 +2917,9 @@
       lines.push(`🗓️ 日期範圍：${evt.start_date} 至 ${evt.end_date}`);
       lines.push(`👤 發起人：${evt.creator}`);
 
-      if (isDecided) {
+      if (isExpired) {
+        lines.push(`⚠️ 活動狀態：夾唔到時間，活動已告吹（已過期）`);
+      } else if (isDecided) {
         const formattedDecided = evt.decided_dates.map(d => {
           const wd = weekdayNames[new Date(d + 'T00:00:00').getDay()];
           return `${d} (${wd})`;
@@ -2442,7 +2933,10 @@
         if (topDates.length > 0) {
           const recStr = topDates.map(item => {
             const wd = weekdayNames[new Date(item.date + 'T00:00:00').getDay()];
-            return `${item.date.slice(5)}(${wd}) [${item.freeCount}全日${item.partialCount > 0 ? `+${item.partialCount}部分` : ''}]`;
+            const parts = [`${item.freeCount}全日`];
+            if (item.partialCount > 0) parts.push(`${item.partialCount}部分`);
+            if (item.leaveCount > 0) parts.push(`${item.leaveCount}攞假`);
+            return `${item.date.slice(5)}(${wd}) [${parts.join('+')}]`;
           }).join(' / ');
           lines.push(`🌟 目前熱門日期：${recStr}`);
         }
@@ -2475,6 +2969,7 @@
         legendEl.innerHTML = `
           <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-emerald-500 inline-block"></i>全日得閒</span>
           <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-amber-400 inline-block"></i>部分得閒</span>
+          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-sky-500 inline-block"></i>可以攞假</span>
           <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-rose-500 inline-block"></i>唔得閒</span>
           <span class="flex items-center gap-1"><i class="w-3 h-3 rounded border border-t-subtle inline-block" style="background:var(--bg-input)"></i>未填寫</span>
         `;
@@ -2482,13 +2977,14 @@
         legendEl.innerHTML = `
           <span class="flex items-center gap-1"><span class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-600 font-bold">綠標</span>全日得閒</span>
           <span class="flex items-center gap-1"><span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-600 font-bold">橙標</span>部分得閒</span>
+          <span class="flex items-center gap-1"><span class="px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-600 font-bold">藍標</span>可以攞假</span>
           <span class="text-t-muted">· 點擊日期看完整名單</span>
         `;
       } else {
         legendEl.innerHTML = `
           <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-emerald-600 inline-block"></i>全員得閒</span>
           <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-emerald-300 inline-block"></i>多數得閒</span>
-          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-amber-200 inline-block"></i>一半/部分</span>
+          <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-amber-200 inline-block"></i>一半/部分/攞假</span>
           <span class="flex items-center gap-1"><i class="w-3 h-3 rounded bg-rose-300 inline-block"></i>較少得閒</span>
           <span class="flex items-center gap-1"><i class="w-3 h-3 rounded border border-t-subtle inline-block" style="background:var(--bg-input)"></i>未填寫</span>
         `;
@@ -2506,7 +3002,8 @@
           LOW_FREE: 'bg-amber-200 text-amber-900',
           VERY_LOW: 'bg-rose-200 text-rose-900',
           ALL_BUSY: 'bg-rose-400 text-white',
-          SELF_PARTIAL: 'bg-amber-400 text-amber-950'
+          SELF_PARTIAL: 'bg-amber-400 text-amber-950',
+          SELF_LEAVE: 'bg-sky-500 text-white shadow-xs'
         },
         dark: {
           UNSET: 'bg-[#2C2C2E] text-zinc-300 border border-white/10',
@@ -2516,7 +3013,8 @@
           LOW_FREE: 'bg-amber-500/30 text-amber-200 border border-amber-400/25',
           VERY_LOW: 'bg-rose-500/25 text-rose-200 border border-rose-400/20',
           ALL_BUSY: 'bg-rose-600/45 text-rose-100 border border-rose-500/30',
-          SELF_PARTIAL: 'bg-amber-500/45 text-amber-100 border border-amber-400/30'
+          SELF_PARTIAL: 'bg-amber-500/45 text-amber-100 border border-amber-400/30',
+          SELF_LEAVE: 'bg-sky-500/55 text-sky-50 border border-sky-400/35 shadow-xs'
         },
         eyecare: {
           UNSET: 'bg-[#EFE8D8] text-[#4A4036] border border-[#DFD5C0]',
@@ -2526,7 +3024,8 @@
           LOW_FREE: 'bg-[#E8C988] text-[#4A3815]',
           VERY_LOW: 'bg-[#E5B3AA] text-[#4F231C]',
           ALL_BUSY: 'bg-[#C46B62] text-[#FAF6ED]',
-          SELF_PARTIAL: 'bg-[#E5BC68] text-[#3D2E10]'
+          SELF_PARTIAL: 'bg-[#E5BC68] text-[#3D2E10]',
+          SELF_LEAVE: 'bg-[#4682A9] text-[#FAF6ED] shadow-xs'
         }
       };
       return (palettes[theme] || palettes.light)[level];
@@ -2575,9 +3074,11 @@
           const dayRecords = evtAvail.filter(a => a.date === dateStr);
           const freeRecords = dayRecords.filter(r => r.status === 'FREE');
           const partialRecords = dayRecords.filter(r => r.status === 'PARTIAL');
+          const leaveRecords = dayRecords.filter(r => r.status === 'LEAVE');
           const freeCount = freeRecords.length;
           const partialCount = partialRecords.length;
-          const availTotal = freeCount + partialCount;
+          const leaveCount = leaveRecords.length;
+          const availTotal = freeCount + partialCount + leaveCount;
           const isDecidedDay = evt.decided_dates && evt.decided_dates.includes(dateStr);
 
           let bgClass = getThemeHeatmapStyle('UNSET');
@@ -2586,10 +3087,12 @@
             if (myRec) {
               if (myRec.status === 'FREE') bgClass = getThemeHeatmapStyle('FULL_FREE');
               else if (myRec.status === 'PARTIAL') bgClass = getThemeHeatmapStyle('SELF_PARTIAL');
+              else if (myRec.status === 'LEAVE') bgClass = getThemeHeatmapStyle('SELF_LEAVE');
               else if (myRec.status === 'BUSY') bgClass = getThemeHeatmapStyle('ALL_BUSY');
             }
           } else if (dayRecords.length > 0) {
-            const scoreRatio = (freeCount * 1.0 + partialCount * 0.65) / totalAccepted;
+            // LEAVE 權重等同 PARTIAL (0.65)
+            const scoreRatio = (freeCount * 1.0 + (partialCount + leaveCount) * 0.65) / totalAccepted;
             if (freeCount === totalAccepted && totalAccepted > 0) {
               bgClass = getThemeHeatmapStyle('FULL_FREE');
             } else if (scoreRatio >= 0.75) {
@@ -2608,7 +3111,8 @@
           if (mode === 'names') {
             const availPeople = [
               ...freeRecords.map(r => ({ username: r.username, type: 'FREE' })),
-              ...partialRecords.map(r => ({ username: r.username, type: 'PARTIAL' }))
+              ...partialRecords.map(r => ({ username: r.username, type: 'PARTIAL' })),
+              ...leaveRecords.map(r => ({ username: r.username, type: 'LEAVE' }))
             ];
             const visiblePills = availPeople.slice(0, 4);
             const extraCount = availPeople.length - visiblePills.length;
@@ -2622,15 +3126,22 @@
                   <span class="text-[9px] font-bold opacity-80 leading-none">${dayRecords.length === 0 ? '' : `${availTotal}/${totalAccepted}`}</span>
                 </div>
                 <div class="flex flex-col gap-0.5 w-full">
-                  ${visiblePills.map(p => `
-                    <span class="block truncate px-1 py-0.5 rounded text-[9px] font-bold leading-tight ${
-                      p.type === 'FREE'
-                        ? 'bg-white/85 text-emerald-900'
-                        : 'bg-amber-100/95 text-amber-950'
-                    }">
-                      ${escapeHtml(p.username)}${p.type === 'PARTIAL' ? '*' : ''}
-                    </span>
-                  `).join('')}
+                  ${visiblePills.map(p => {
+                    let pillStyle = 'bg-white/85 text-emerald-900';
+                    let suffix = '';
+                    if (p.type === 'PARTIAL') {
+                      pillStyle = 'bg-amber-100/95 text-amber-950';
+                      suffix = '*';
+                    } else if (p.type === 'LEAVE') {
+                      pillStyle = 'bg-sky-100/95 text-sky-900';
+                      suffix = '(假)';
+                    }
+                    return `
+                      <span class="block truncate px-1 py-0.5 rounded text-[9px] font-bold leading-tight ${pillStyle}">
+                        ${escapeHtml(p.username)}${suffix}
+                      </span>
+                    `;
+                  }).join('')}
                   ${extraCount > 0 ? `<span class="text-[9px] font-bold opacity-85 pl-0.5">+${extraCount}人</span>` : ''}
                 </div>
               </button>
@@ -2641,6 +3152,7 @@
             if (myRec) {
               if (myRec.status === 'FREE') subLabel = '得閒';
               else if (myRec.status === 'PARTIAL') subLabel = myRec.time_note ? myRec.time_note.slice(0, 5) : '部分';
+              else if (myRec.status === 'LEAVE') subLabel = '攞假';
               else if (myRec.status === 'BUSY') subLabel = '唔得';
             }
 
@@ -2699,6 +3211,7 @@
 
       const freeUsers = [];
       const partialUsers = [];
+      const leaveUsers = [];
       const busyUsers = [];
       const unsetUsers = [];
 
@@ -2707,19 +3220,27 @@
         if (!rec) unsetUsers.push({ username: user });
         else if (rec.status === 'FREE') freeUsers.push({ username: user });
         else if (rec.status === 'PARTIAL') partialUsers.push({ username: user, time_note: rec.time_note });
+        else if (rec.status === 'LEAVE') leaveUsers.push({ username: user });
         else if (rec.status === 'BUSY') busyUsers.push({ username: user });
         else unsetUsers.push({ username: user });
       });
 
+      const availCount = freeUsers.length + partialUsers.length + leaveUsers.length;
       document.getElementById('day-modal-title').textContent = `${dateStr} (${weekday})`;
       document.getElementById('day-modal-subtitle').textContent =
-        `共有 ${freeUsers.length + partialUsers.length} / ${acceptedUsernames.length} 位參與者得閒（${freeUsers.length} 全日 · ${partialUsers.length} 部分）`;
+        `共有 ${availCount} / ${acceptedUsernames.length} 位參與者得閒（${freeUsers.length} 全日 · ${partialUsers.length} 部分 · ${leaveUsers.length} 攞假）`;
 
       const decidedBadge = document.getElementById('day-modal-decided-badge');
       if (evt.decided_dates && evt.decided_dates.includes(dateStr)) {
         decidedBadge.classList.remove('hidden');
       } else {
         decidedBadge.classList.add('hidden');
+      }
+
+      // 若活動已告吹（EXPIRED），隱藏「修改我的時間」按鈕
+      const dayEditBtn = document.getElementById('btn-day-modal-edit');
+      if (dayEditBtn) {
+        dayEditBtn.classList.toggle('hidden', evt.status === 'EXPIRED');
       }
 
       const renderGroup = (title, badgeColor, list, renderRight) => {
@@ -2731,17 +3252,20 @@
               <span class="text-[11px] font-bold text-t-muted">${list.length} 人</span>
             </div>
             <div class="space-y-2">
-              ${list.map(item => `
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5">
-                    <div class="w-7 h-7 rounded-full ${USER_COLORS[item.username] || 'bg-slate-500'} text-white text-xs font-bold flex items-center justify-center shrink-0">
-                      ${item.username[0]}
+              ${list.map(item => {
+                const av = getUserAvatarDisplay(item.username);
+                return `
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                      <div class="w-7 h-7 rounded-full ${USER_COLORS[item.username] || 'bg-slate-500'} text-white ${av.isEmoji ? 'text-sm' : 'text-xs'} font-bold flex items-center justify-center shrink-0">
+                        ${escapeHtml(av.content)}
+                      </div>
+                      <span class="text-sm font-bold text-t-primary">${escapeHtml(item.username)}</span>
                     </div>
-                    <span class="text-sm font-bold text-t-primary">${escapeHtml(item.username)}</span>
+                    <div>${renderRight(item)}</div>
                   </div>
-                  <div>${renderRight(item)}</div>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           </div>
         `;
@@ -2754,6 +3278,9 @@
         renderGroup('部分得閒', 'text-amber-600', partialUsers, (item) =>
           `<span class="px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-600 text-xs font-bold">${escapeHtml(item.time_note || '部分時段')}</span>`
         ) +
+        renderGroup('可以攞假', 'text-sky-600', leaveUsers, () =>
+          `<span class="px-2.5 py-1 rounded-xl bg-sky-500/15 text-sky-600 text-xs font-bold">可以攞假</span>`
+        ) +
         renderGroup('唔得閒', 'text-rose-500', busyUsers, () =>
           `<span class="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-500 text-xs font-bold">未能出席</span>`
         ) +
@@ -2764,7 +3291,334 @@
       openModal('modal-day-detail');
     }
 
-    // ==================== 6. 已成團活動匯出 .ics（支援集合時間 & 地點）與提醒 ====================
+    // ==================== 6. 已拍板活動分享圖片生成、剪貼板複製與儲存 ====================
+    async function handleShareImageClick() {
+      const evt = state.events.find(e => e.event_id === state.selectedEventId);
+      if (!evt) return;
+
+      const isDecided = evt.status === 'DECIDED' && evt.decided_dates && evt.decided_dates.length > 0;
+      if (!isDecided) {
+        showToast('需等待發起人拍板日期後，才可分享圖片', 'info');
+        return;
+      }
+
+      if (typeof html2canvas !== 'function') {
+        showToast('圖片生成元件尚未載入完成，請稍後再試', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-share-image');
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-70');
+      }
+      showToast('正在生成高解析度分享圖片...', 'info');
+
+      try {
+        const { blob, dataUrl, filename } = await generateEventShareImage(evt);
+        state.lastShareBlob = blob;
+        state.lastShareDataUrl = dataUrl;
+        state.lastShareFilename = filename;
+
+        const imgEl = document.getElementById('share-preview-img');
+        if (imgEl) imgEl.src = dataUrl;
+
+        // 優先嘗試直接複製到剪貼板
+        const copied = await tryWriteImageBlobToClipboard(blob);
+        if (copied) {
+          showToast('已複製圖片到剪貼板，可直接貼上分享！', 'success');
+        } else {
+          showToast('已生成圖片！此瀏覽器不支援自動複製，請點擊「儲存圖片」或長按儲存', 'info');
+        }
+
+        openModal('modal-share-preview');
+      } catch (err) {
+        console.error('Share image error:', err);
+        showToast('圖片生成失敗，請稍後再試', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-70');
+        }
+      }
+    }
+
+    function getShareCardThemeColors() {
+      const theme = state.preferences.theme || 'light';
+      if (theme === 'dark') {
+        return {
+          outerBg: '#0b0c0e',
+          cardBg: '#1c1c1e',
+          subtleBg: '#242426',
+          border: 'rgba(255,255,255,0.12)',
+          textPrimary: '#f5f5f7',
+          textSecondary: '#d1d1d6',
+          textMuted: '#8e8e93',
+          decidedBg: 'rgba(16, 185, 129, 0.16)',
+          decidedBorder: 'rgba(16, 185, 129, 0.40)',
+          decidedText: '#34d399',
+          cell: {
+            UNSET: { bg: '#2C2C2E', text: '#d4d4d8', border: 'rgba(255,255,255,0.10)' },
+            FULL_FREE: { bg: '#059669', text: '#ecfdf5', border: 'rgba(52,211,153,0.4)' },
+            HIGH_FREE: { bg: '#15803d', text: '#dcfce7', border: 'rgba(74,222,128,0.3)' },
+            MID_FREE: { bg: '#166534', text: '#bbf7d0', border: 'rgba(34,197,94,0.25)' },
+            LOW_FREE: { bg: '#92400e', text: '#fde68a', border: 'rgba(251,191,36,0.3)' },
+            VERY_LOW: { bg: '#881337', text: '#fecdd3', border: 'rgba(244,63,94,0.25)' },
+            ALL_BUSY: { bg: '#9f1239', text: '#ffe4e6', border: 'rgba(244,63,94,0.35)' },
+            OUT: { bg: '#18181b', text: '#52525b', border: 'transparent' }
+          }
+        };
+      }
+      if (theme === 'eyecare') {
+        return {
+          outerBg: '#f5f0e6',
+          cardBg: '#faf6ed',
+          subtleBg: '#efe8d8',
+          border: 'rgba(92,75,56,0.18)',
+          textPrimary: '#3d352e',
+          textSecondary: '#5c5046',
+          textMuted: '#8a7b6d',
+          decidedBg: 'rgba(46, 125, 91, 0.12)',
+          decidedBorder: 'rgba(46, 125, 91, 0.35)',
+          decidedText: '#2E7D5B',
+          cell: {
+            UNSET: { bg: '#EFE8D8', text: '#4A4036', border: '#DFD5C0' },
+            FULL_FREE: { bg: '#2E7D5B', text: '#FAF6ED', border: '#2E7D5B' },
+            HIGH_FREE: { bg: '#68B08B', text: '#1E3A2B', border: '#68B08B' },
+            MID_FREE: { bg: '#A8D5BA', text: '#264232', border: '#A8D5BA' },
+            LOW_FREE: { bg: '#E8C988', text: '#4A3815', border: '#E8C988' },
+            VERY_LOW: { bg: '#E5B3AA', text: '#4F231C', border: '#E5B3AA' },
+            ALL_BUSY: { bg: '#C46B62', text: '#FAF6ED', border: '#C46B62' },
+            OUT: { bg: '#f2ebdc', text: '#b5a795', border: 'transparent' }
+          }
+        };
+      }
+      // light
+      return {
+        outerBg: '#f2f2f7',
+        cardBg: '#ffffff',
+        subtleBg: '#f8fafc',
+        border: 'rgba(60,60,67,0.12)',
+        textPrimary: '#1c1c1e',
+        textSecondary: '#48484a',
+        textMuted: '#8e8e93',
+        decidedBg: '#ecfdf5',
+        decidedBorder: '#a7f3d0',
+        decidedText: '#059669',
+        cell: {
+          UNSET: { bg: '#f1f5f9', text: '#334155', border: '#e2e8f0' },
+          FULL_FREE: { bg: '#059669', text: '#ffffff', border: '#059669' },
+          HIGH_FREE: { bg: '#34d399', text: '#064e3b', border: '#34d399' },
+          MID_FREE: { bg: '#a7f3d0', text: '#065f46', border: '#a7f3d0' },
+          LOW_FREE: { bg: '#fde68a', text: '#78350f', border: '#fde68a' },
+          VERY_LOW: { bg: '#fecdd3', text: '#881337', border: '#fecdd3' },
+          ALL_BUSY: { bg: '#fb7185', text: '#ffffff', border: '#fb7185' },
+          OUT: { bg: '#f8fafc', text: '#cbd5e1', border: 'transparent' }
+        }
+      };
+    }
+
+    async function generateEventShareImage(evt) {
+      const stage = document.getElementById('share-card-render-stage');
+      const colors = getShareCardThemeColors();
+      const acceptedUsernames = state.participants
+        .filter(p => p.event_id === evt.event_id && p.invite_status === 'ACCEPTED')
+        .map(p => p.username);
+      const totalAccepted = acceptedUsernames.length || 1;
+      const evtAvail = state.availability.filter(
+        a => a.event_id === evt.event_id && acceptedUsernames.includes(a.username)
+      );
+      const meta = getEventMeetupMeta(evt);
+      const weekdayNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+      const months = getMonthsBetween(evt.start_date, evt.end_date);
+      const isMonStart = state.preferences.weekStart === 'MON';
+      const weekHeaders = isMonStart
+        ? ['一', '二', '三', '四', '五', '六', '日']
+        : ['日', '一', '二', '三', '四', '五', '六'];
+
+      const decidedFormatted = (evt.decided_dates || []).map(d => {
+        const wd = weekdayNames[new Date(d + 'T00:00:00').getDay()];
+        return `${d} (${wd})`;
+      }).join('、');
+
+      const monthsHtml = months.map(ym => {
+        const [year, month] = ym.split('-').map(Number);
+        const firstDayOfMonth = new Date(year, month - 1, 1);
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const rawWeekday = firstDayOfMonth.getDay();
+        const startOffset = isMonStart ? (rawWeekday + 6) % 7 : rawWeekday;
+
+        let cells = '';
+        for (let i = 0; i < startOffset; i++) {
+          cells += `<div style="height:54px;"></div>`;
+        }
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const isInRange = dateStr >= evt.start_date && dateStr <= evt.end_date;
+
+          if (!isInRange) {
+            const c = colors.cell.OUT;
+            cells += `
+              <div style="height:54px; border-radius:12px; background:${c.bg}; color:${c.text}; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600;">
+                ${day}
+              </div>
+            `;
+            continue;
+          }
+
+          const dayRecords = evtAvail.filter(a => a.date === dateStr);
+          const freeCount = dayRecords.filter(r => r.status === 'FREE').length;
+          const partialCount = dayRecords.filter(r => r.status === 'PARTIAL').length;
+          const leaveCount = dayRecords.filter(r => r.status === 'LEAVE').length;
+          const availTotal = freeCount + partialCount + leaveCount;
+          const isDecidedDay = evt.decided_dates && evt.decided_dates.includes(dateStr);
+
+          let level = 'UNSET';
+          if (dayRecords.length > 0) {
+            const scoreRatio = (freeCount * 1.0 + (partialCount + leaveCount) * 0.65) / totalAccepted;
+            if (freeCount === totalAccepted && totalAccepted > 0) level = 'FULL_FREE';
+            else if (scoreRatio >= 0.75) level = 'HIGH_FREE';
+            else if (scoreRatio >= 0.5) level = 'MID_FREE';
+            else if (scoreRatio >= 0.25) level = 'LOW_FREE';
+            else if (availTotal > 0) level = 'VERY_LOW';
+            else level = 'ALL_BUSY';
+          }
+          const c = colors.cell[level];
+
+          cells += `
+            <div style="height:54px; border-radius:12px; background:${c.bg}; color:${c.text}; border:${isDecidedDay ? '2.5px solid #f59e0b' : `1px solid ${c.border}`}; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box;">
+              ${isDecidedDay ? `<div style="position:absolute; top:-5px; right:-5px; width:16px; height:16px; border-radius:999px; background:#fbbf24; color:#0f172a; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; line-height:1;">★</div>` : ''}
+              <div style="font-size:13px; font-weight:800; line-height:1.1;">${day}</div>
+              <div style="font-size:10px; font-weight:700; opacity:0.9; margin-top:2px; line-height:1;">
+                ${dayRecords.length === 0 ? '-' : `${availTotal}/${totalAccepted}`}
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div style="margin-top:14px;">
+            <div style="font-size:14px; font-weight:800; color:${colors.textPrimary}; margin-bottom:8px;">${year} 年 ${month} 月</div>
+            <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; text-align:center; margin-bottom:6px;">
+              ${weekHeaders.map(w => `<div style="font-size:11px; font-weight:700; color:${colors.textMuted};">${w}</div>`).join('')}
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:6px;">
+              ${cells}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      stage.innerHTML = `
+        <div id="share-card-capture-root" style="width:560px; padding:24px; background:${colors.outerBg}; font-family:-apple-system, BlinkMacSystemFont, 'Inter', 'Noto Sans TC', sans-serif; box-sizing:border-box;">
+          <div style="background:${colors.cardBg}; border:1px solid ${colors.border}; border-radius:28px; padding:24px; box-sizing:border-box;">
+            <!-- 頂部標題列 -->
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px;">
+              <div>
+                <div style="display:inline-block; padding:4px 10px; border-radius:999px; background:rgba(79,70,229,0.12); color:#4f46e5; font-size:11px; font-weight:800; margin-bottom:8px;">
+                  約出街 · 行程拍板結果
+                </div>
+                <div style="font-size:22px; font-weight:800; color:${colors.textPrimary}; line-height:1.25;">${escapeHtml(evt.title)}</div>
+                <div style="font-size:12px; font-weight:600; color:${colors.textMuted}; margin-top:6px;">
+                  🗓️ 夾期範圍：${evt.start_date} 至 ${evt.end_date} · 發起人：${escapeHtml(evt.creator)}
+                </div>
+              </div>
+              <div style="padding:5px 12px; border-radius:999px; background:${colors.decidedBg}; color:${colors.decidedText}; border:1px solid ${colors.decidedBorder}; font-size:12px; font-weight:800; white-space:nowrap;">
+                ★ 已拍板定案
+              </div>
+            </div>
+
+            <!-- 已拍板最終日期與時間地點 -->
+            <div style="margin-top:16px; padding:16px; border-radius:20px; background:${colors.decidedBg}; border:1.5px solid ${colors.decidedBorder};">
+              <div style="font-size:11px; font-weight:800; color:${colors.decidedText}; text-transform:uppercase; letter-spacing:0.04em;">最終活動日期</div>
+              <div style="font-size:18px; font-weight:800; color:${colors.textPrimary}; margin-top:4px; line-height:1.35;">
+                🎉 ${escapeHtml(decidedFormatted)}
+              </div>
+              ${(meta.meetup_time || meta.meetup_location) ? `
+                <div style="margin-top:10px; padding-top:10px; border-top:1px solid ${colors.decidedBorder}; display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:700; color:${colors.textSecondary};">
+                  ${meta.meetup_time ? `<div>⏰ 集合時間：${escapeHtml(meta.meetup_time)}</div>` : ''}
+                  ${meta.meetup_location ? `<div>📍 地點／備註：${escapeHtml(meta.meetup_location)}</div>` : ''}
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- 圖例說明 -->
+            <div style="margin-top:16px; padding:10px 12px; border-radius:14px; background:${colors.subtleBg}; border:1px solid ${colors.border}; display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:11px; font-weight:700; color:${colors.textSecondary};">
+              <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:11px; height:11px; border-radius:3px; background:${colors.cell.FULL_FREE.bg}; display:inline-block;"></span>全員得閒</span>
+              <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:11px; height:11px; border-radius:3px; background:${colors.cell.HIGH_FREE.bg}; display:inline-block;"></span>多數得閒</span>
+              <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:11px; height:11px; border-radius:3px; background:${colors.cell.LOW_FREE.bg}; display:inline-block;"></span>一半/部分/攞假</span>
+              <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:11px; height:11px; border-radius:3px; background:${colors.cell.ALL_BUSY.bg}; display:inline-block;"></span>較少得閒</span>
+              <span style="display:inline-flex; align-items:center; gap:4px;"><span style="color:#f59e0b; font-weight:900;">★</span>已拍板日期</span>
+            </div>
+
+            <!-- 完整月份時間表 -->
+            ${monthsHtml}
+
+            <!-- 底部參與者名單 -->
+            <div style="margin-top:18px; padding-top:14px; border-top:1px solid ${colors.border}; display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:${colors.textMuted}; font-weight:600;">
+              <div>參與朋友 (${acceptedUsernames.length}人)：${escapeHtml(acceptedUsernames.join('、'))}</div>
+              <div style="white-space:nowrap;">約出街 · 夾時間神器</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const captureRoot = document.getElementById('share-card-capture-root');
+      const canvas = await html2canvas(captureRoot, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: colors.outerBg,
+        logging: false
+      });
+
+      const dataUrl = canvas.toDataURL('image/png');
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      const safeName = `${evt.title.replace(/[\\/:*?"<>|]/g, '_')}_拍板結果.png`;
+
+      stage.innerHTML = '';
+      return { blob, dataUrl, filename: safeName };
+    }
+
+    async function tryWriteImageBlobToClipboard(blob) {
+      try {
+        if (blob && navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem !== 'undefined') {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          return true;
+        }
+      } catch (e) {
+        console.warn('Clipboard image write not supported or denied:', e);
+      }
+      return false;
+    }
+
+    async function copyShareImageToClipboard() {
+      if (!state.lastShareBlob) {
+        showToast('尚未生成分享圖片', 'error');
+        return;
+      }
+      const ok = await tryWriteImageBlobToClipboard(state.lastShareBlob);
+      if (ok) {
+        showToast('已複製圖片到剪貼板，可直接貼上分享！', 'success');
+      } else {
+        showToast('目前瀏覽器不支援剪貼板寫入圖片，請點「儲存圖片」或長按圖片儲存', 'info');
+      }
+    }
+
+    function downloadShareImage() {
+      if (!state.lastShareDataUrl) {
+        showToast('尚未生成分享圖片', 'error');
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = state.lastShareDataUrl;
+      a.download = state.lastShareFilename || 'meetup_result.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('已開始下載分享圖片 (.png)！', 'success');
+    }
+
+    // ==================== 7. 已成團活動匯出 .ics（支援集合時間 & 地點）與提醒 ====================
     function formatICSLocalDateTime(dateObj) {
       const y = dateObj.getFullYear();
       const m = String(dateObj.getMonth() + 1).padStart(2, '0');
@@ -2797,7 +3651,7 @@
         if (hasTimedStart) {
           const [hh, mm] = meta.meetup_time.split(':').map(Number);
           const startObj = new Date(`${dateStr}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`);
-          const endObj = new Date(startObj.getTime() + 2 * 60 * 60 * 1000); // 預設 2 小時聚會時長
+          const endObj = new Date(startObj.getTime() + 2 * 60 * 60 * 1000);
           dtStartLine = `DTSTART:${formatICSLocalDateTime(startObj)}`;
           dtEndLine = `DTEND:${formatICSLocalDateTime(endObj)}`;
         } else {
@@ -2918,10 +3772,16 @@
       showToast(`已為「${evt.title}」開啟通知提醒！`, 'success');
     }
 
-    // ==================== 7. 編輯我的時間 Modal ====================
+    // ==================== 8. 編輯我的時間 Modal（支援 LEAVE 與 EXPIRED 鎖定保護） ====================
     function openAvailabilityModal() {
       const evt = state.events.find(e => e.event_id === state.selectedEventId);
       if (!evt) return;
+
+      // 狀態攔截保護：EXPIRED 活動不可修改時間
+      if (evt.status === 'EXPIRED') {
+        showToast('此活動已告吹／已過期，無法再修改時間', 'error');
+        return;
+      }
 
       const dates = getDatesBetween(evt.start_date, evt.end_date);
       const myRecords = state.availability.filter(
@@ -2938,7 +3798,7 @@
             time_note: existing.time_note || '',
             isDefaultApplied: false
           };
-        } else if (defStatus === 'FREE' || defStatus === 'BUSY') {
+        } else if (defStatus === 'FREE' || defStatus === 'LEAVE' || defStatus === 'BUSY') {
           state.draftAvailability[d] = {
             status: defStatus,
             time_note: '',
@@ -3004,7 +3864,7 @@
                 ${item.isDefaultApplied ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-brand-500/15 text-brand-600 font-bold">預設</span>` : ''}
               </div>
 
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" onclick="setDraftDayStatus('${dateStr}', 'FREE')"
                   class="px-2.5 py-1.5 rounded-xl text-xs font-bold tap-spring ${
                     item.status === 'FREE'
@@ -3018,6 +3878,13 @@
                       ? 'bg-amber-500 text-white shadow-xs'
                       : 'theme-card text-t-secondary hover:border-amber-500/50'
                   }">部分時間</button>
+
+                <button type="button" onclick="setDraftDayStatus('${dateStr}', 'LEAVE')"
+                  class="px-2.5 py-1.5 rounded-xl text-xs font-bold tap-spring ${
+                    item.status === 'LEAVE'
+                      ? 'bg-sky-600 text-white shadow-xs'
+                      : 'theme-card text-t-secondary hover:border-sky-500/50'
+                  }">可以攞假</button>
 
                 <button type="button" onclick="setDraftDayStatus('${dateStr}', 'BUSY')"
                   class="px-2.5 py-1.5 rounded-xl text-xs font-bold tap-spring ${
@@ -3097,6 +3964,13 @@
 
     async function saveMyAvailability() {
       const eventId = state.selectedEventId;
+      const evt = state.events.find(e => e.event_id === eventId);
+      if (!evt || evt.status === 'EXPIRED') {
+        showToast('此活動已告吹／已過期，無法再修改時間', 'error');
+        closeModal('modal-edit-availability');
+        return;
+      }
+
       const username = state.currentUser.username;
 
       const records = [];
@@ -3109,7 +3983,7 @@
           records.push({
             date,
             status: info.status,
-            time_note: String(info.time_note || '').trim()
+            time_note: info.status === 'PARTIAL' ? String(info.time_note || '').trim() : ''
           });
         }
       }
@@ -3146,7 +4020,7 @@
       }
     }
 
-    // ==================== 發起人控制：決定最終日期（含集合時間與地點） & 取消行程 ====================
+    // ==================== 發起人控制：決定最終日期、活動告吹 (EXPIRED) & 取消行程 ====================
     function getDatesInRange(startStr, endStr) {
       const dates = [];
       let curr = new Date(startStr + 'T00:00:00');
@@ -3160,10 +4034,9 @@
 
     function openDecideModal() {
       const evt = state.events.find(e => e.event_id === state.selectedEventId);
-      if (!evt) return;
+      if (!evt || evt.status === 'EXPIRED') return;
       state.draftDecidedDates = new Set(evt.decided_dates || []);
 
-      // 預填既有集合時間與地點／備註
       const meta = getEventMeetupMeta(evt);
       document.getElementById('decide-meetup-time').value = meta.meetup_time || '';
       document.getElementById('decide-meetup-location').value = meta.meetup_location || '';
@@ -3185,31 +4058,32 @@
       container.innerHTML = dates.map(d => {
         const isChecked = state.draftDecidedDates.has(d);
         const wd = weekdayNames[new Date(d + 'T00:00:00').getDay()];
-        let freeCount = 0, partialCount = 0;
+        let freeCount = 0, partialCount = 0, leaveCount = 0;
         acceptedUsers.forEach(u => {
           const av = state.availability.find(a => a.event_id === evt.event_id && a.username === u && a.date === d);
           if (av && av.status === 'FREE') freeCount++;
           else if (av && av.status === 'PARTIAL') partialCount++;
+          else if (av && av.status === 'LEAVE') leaveCount++;
         });
         const isAllFree = acceptedUsers.length > 0 && freeCount === acceptedUsers.length;
 
         return `
           <div onclick="toggleDraftDecidedDate('${d}')"
-              class="flex items-center justify-between p-3.5 rounded-2xl border-2 cursor-pointer select-none tap-spring ${
+              class="flex items-center justify-between gap-2 p-3.5 rounded-2xl border-2 cursor-pointer select-none tap-spring ${
                 isChecked ? 'border-emerald-500 bg-emerald-500/10' : 'border-transparent theme-subtle'
               }">
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
               <input type="checkbox" ${isChecked ? 'checked' : ''}
                     onclick="event.stopPropagation(); toggleDraftDecidedDate('${d}')"
-                    class="w-4 h-4 accent-emerald-600 rounded cursor-pointer" />
-              <div class="flex items-center gap-1.5">
+                    class="w-4 h-4 accent-emerald-600 rounded cursor-pointer shrink-0" />
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-sm font-bold text-t-primary">${d}</span>
                 <span class="text-[11px] text-t-muted">(週${wd})</span>
                 ${isAllFree ? `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-bold">全員OK</span>` : ''}
               </div>
             </div>
-            <span class="text-xs font-bold text-t-muted">
-              ${freeCount} 全日 · ${partialCount} 部分 / ${acceptedUsers.length} 人
+            <span class="text-[11px] font-bold text-t-muted shrink-0 text-right">
+              ${freeCount} 全日 · ${partialCount} 部分 · ${leaveCount} 攞假 / ${acceptedUsers.length} 人
             </span>
           </div>
         `;
@@ -3237,7 +4111,6 @@
 
       closeModal('modal-decide-dates');
 
-      // 儲存本地中繼資料備份並進行樂觀更新
       saveLocalEventMeta(state.selectedEventId, meetupTime, meetupLocation);
       const evt = state.events.find(e => e.event_id === state.selectedEventId);
       if (evt) {
@@ -3262,6 +4135,43 @@
         showToast('已拍板決定最終日期並通知大家！', 'success');
       } catch (e) {
         syncFromCloud(false);
+      }
+    }
+
+    function openExpireConfirmModal() {
+      openModal('modal-expire-confirm');
+    }
+
+    async function confirmExpireEvent() {
+      closeModal('modal-expire-confirm');
+      const eventId = state.selectedEventId;
+      const evt = state.events.find(e => e.event_id === eventId);
+      if (!evt) return;
+
+      const prevStatus = evt.status;
+      // 樂觀更新與本機快取兼容
+      evt.status = 'EXPIRED';
+      persistCloudCacheLocal();
+      renderDetailView();
+
+      try {
+        const res = await callApi({
+          action: 'expireEvent',
+          username: state.currentUser.username,
+          event_id: eventId
+        }, true);
+
+        applyCloudData(res);
+        showToast('活動已標記為告吹並歸類為已過期', 'info');
+      } catch (e) {
+        // 若網路錯誤或後端回絕，恢復或重新同步
+        if (e && e.isAuthOrServerReject) {
+          evt.status = prevStatus;
+          persistCloudCacheLocal();
+          renderDetailView();
+        } else {
+          showToast('已於本機暫存「已過期」狀態，待連線恢復後請重新同步', 'info');
+        }
       }
     }
 
@@ -3290,7 +4200,7 @@
       }
     }
 
-    // ==================== 8. 通知頁面 (Notifications View) ====================
+    // ==================== 9. 通知頁面 (Notifications View) ====================
     function updateNotificationBadge() {
       const badge = document.getElementById('nav-notif-badge');
       if (!state.currentUser) return;
@@ -3328,11 +4238,12 @@
       container.innerHTML = state.notifications.map(n => {
         const part = state.participants.find(p => p.event_id === n.event_id && p.username === username);
         const evt = state.events.find(e => e.event_id === n.event_id);
-        const isPendingInvite = n.type === 'INVITE' && part && part.invite_status === 'PENDING' && evt && evt.status !== 'CANCELLED';
+        const isPendingInvite = n.type === 'INVITE' && part && part.invite_status === 'PENDING' && evt && evt.status !== 'CANCELLED' && evt.status !== 'EXPIRED';
 
         const iconMap = {
           INVITE: `<div class="w-9 h-9 rounded-2xl bg-brand-500/15 text-brand-600 flex items-center justify-center shrink-0"><i data-lucide="mail-open" class="w-4 h-4"></i></div>`,
           DECIDED: `<div class="w-9 h-9 rounded-2xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0"><i data-lucide="calendar-check" class="w-4 h-4"></i></div>`,
+          EXPIRED: `<div class="w-9 h-9 rounded-2xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0"><i data-lucide="calendar-x-2" class="w-4 h-4"></i></div>`,
           CANCELLED: `<div class="w-9 h-9 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0"><i data-lucide="x-circle" class="w-4 h-4"></i></div>`
         };
 
@@ -3348,11 +4259,11 @@
                   <div class="grid grid-cols-2 gap-2 mt-3">
                     <button onclick="respondToInvite('${n.event_id}', 'ACCEPTED', '${n.notif_id}')"
                       class="py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold tap-spring">
-                      試下夾時間
+                      接受邀請
                     </button>
                     <button onclick="respondToInvite('${n.event_id}', 'DECLINED', '${n.notif_id}')"
                       class="py-2 px-3 rounded-xl theme-input text-t-secondary text-xs font-bold tap-spring">
-                      拒絕
+                      唔得閒
                     </button>
                   </div>
                 ` : ''}
@@ -3361,7 +4272,7 @@
                   <div class="mt-2.5 flex items-center justify-between">
                     <span class="text-xs font-bold text-emerald-600">✓ 已加入行程</span>
                     <button onclick="navigateTo('detail', '${n.event_id}')" class="text-xs font-bold text-brand-600 hover:underline">
-                      前往填寫時間 →
+                      ${evt.status === 'EXPIRED' ? '查閱歷史紀錄 →' : '前往填寫時間 →'}
                     </button>
                   </div>
                 ` : ''}
@@ -3430,15 +4341,22 @@
       }
     }
 
-    // ==================== 9. 設定頁面 (Settings View) ====================
+    // ==================== 10. 設定頁面 (Settings View) ====================
     function updateSettingsUI() {
       if (!state.currentUser) return;
       const user = state.currentUser;
 
       document.getElementById('settings-username').textContent = user.username;
       const avatar = document.getElementById('settings-avatar');
-      avatar.textContent = user.username[0];
-      avatar.className = `w-14 h-14 rounded-2xl ${USER_COLORS[user.username] || 'bg-brand-600'} text-white font-bold text-xl flex items-center justify-center shadow-sm shrink-0`;
+      const avDisp = getUserAvatarDisplay(user.username);
+      avatar.textContent = avDisp.content;
+      avatar.className = `w-14 h-14 rounded-2xl ${USER_COLORS[user.username] || 'bg-brand-600'} text-white font-bold ${avDisp.isEmoji ? 'text-3xl' : 'text-xl'} flex items-center justify-center shadow-sm shrink-0`;
+
+      const emojiHint = document.getElementById('settings-emoji-current-hint');
+      if (emojiHint) {
+        emojiHint.textContent = avDisp.isEmoji ? `目前：${avDisp.content}` : '預設字母頭像';
+      }
+      renderEmojiPickerGrid();
 
       const currentTheme = state.preferences.theme || 'light';
       const themeLabels = { light: '日間模式', dark: '黑暗模式', eyecare: '護眼模式' };
@@ -3471,137 +4389,185 @@
       });
 
       renderWeeklyTemplateEditor();
+      syncNotificationSettingsStatus();
 
       const toggleBtn = document.getElementById('toggle-auto-accept');
       const knob = document.getElementById('toggle-auto-accept-knob');
       if (user.auto_accept) {
-        toggleBtn.classList.replace('bg-slate-300', 'bg-brand-600');
+        toggleBtn.classList.remove('bg-slate-300');
+        toggleBtn.classList.add('bg-brand-600');
         toggleBtn.setAttribute('aria-checked', 'true');
-        knob.classList.replace('translate-x-0', 'translate-x-5');
+        knob.classList.remove('translate-x-0');
+        knob.classList.add('translate-x-5');
       } else {
-        toggleBtn.classList.replace('bg-brand-600', 'bg-slate-300');
+        toggleBtn.classList.remove('bg-brand-600');
+        toggleBtn.classList.add('bg-slate-300');
         toggleBtn.setAttribute('aria-checked', 'false');
-        knob.classList.replace('translate-x-5', 'translate-x-0');
+        knob.classList.remove('translate-x-5');
+        knob.classList.add('translate-x-0');
       }
 
       const remBtn = document.getElementById('settings-remember-toggle');
       const remKnob = document.getElementById('settings-remember-knob');
       if (remBtn && remKnob) {
         if (state.rememberMe) {
-          remBtn.classList.replace('bg-slate-300', 'bg-brand-600');
+          remBtn.classList.remove('bg-slate-300');
+          remBtn.classList.add('bg-brand-600');
           remBtn.setAttribute('aria-checked', 'true');
-          remKnob.classList.replace('translate-x-0', 'translate-x-5');
+          remKnob.classList.remove('translate-x-0');
+          remKnob.classList.add('translate-x-5');
         } else {
-          remBtn.classList.replace('bg-brand-600', 'bg-slate-300');
+          remBtn.classList.remove('bg-brand-600');
+          remBtn.classList.add('bg-slate-300');
           remBtn.setAttribute('aria-checked', 'false');
-          remKnob.classList.replace('translate-x-5', 'translate-x-0');
+          remKnob.classList.remove('translate-x-5');
+          remKnob.classList.add('translate-x-0');
         }
       }
+
+      updateFontScaleUI();
+      lucide.createIcons();
     }
 
+    // 渲染每週固定時間範本編輯器（週一至週日）
     function renderWeeklyTemplateEditor() {
       const container = document.getElementById('weekly-template-editor');
       if (!container) return;
 
-      const daysOrder = [
-        { wd: 1, label: '週一' },
-        { wd: 2, label: '週二' },
-        { wd: 3, label: '週三' },
-        { wd: 4, label: '週四' },
-        { wd: 5, label: '週五' },
-        { wd: 6, label: '週六' },
-        { wd: 0, label: '週日' }
+      const tpl = state.preferences.weeklyTemplate || {};
+      const dayOrder = state.preferences.weekStart === 'MON'
+        ? [1, 2, 3, 4, 5, 6, 0]
+        : [0, 1, 2, 3, 4, 5, 6];
+      const dayNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+
+      const statusOptions = [
+        { key: 'NONE', label: '不設', activeClass: 'bg-slate-500 text-white shadow-xs' },
+        { key: 'FREE', label: '得閒', activeClass: 'bg-emerald-600 text-white shadow-xs' },
+        { key: 'PARTIAL', label: '部分', activeClass: 'bg-amber-500 text-white shadow-xs' },
+        { key: 'LEAVE', label: '攞假', activeClass: 'bg-sky-600 text-white shadow-xs' },
+        { key: 'BUSY', label: '唔得', activeClass: 'bg-rose-600 text-white shadow-xs' }
       ];
 
-      container.innerHTML = daysOrder.map(d => {
-        const rule = state.preferences.weeklyTemplate[d.wd] || { status: 'NONE', time_note: '' };
-        const isWeekend = d.wd === 0 || d.wd === 6;
+      container.innerHTML = dayOrder.map(dayIdx => {
+        const rule = tpl[dayIdx] || { status: 'NONE', time_note: '' };
+        const isWeekend = dayIdx === 0 || dayIdx === 6;
 
         return `
-          <div class="p-2.5 rounded-2xl theme-subtle space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold px-2 py-1 rounded-lg ${isWeekend ? 'bg-rose-500/15 text-rose-500' : 'text-t-primary'}">${d.label}</span>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="updateWeeklyTemplateDay(${d.wd}, 'NONE')"
-                  class="px-2 py-1 rounded-lg text-[11px] font-bold tap-spring ${rule.status === 'NONE' ? 'bg-slate-700 text-white' : 'theme-card text-t-muted'}">不設</button>
-                <button type="button" onclick="updateWeeklyTemplateDay(${d.wd}, 'FREE')"
-                  class="px-2 py-1 rounded-lg text-[11px] font-bold tap-spring ${rule.status === 'FREE' ? 'bg-emerald-600 text-white' : 'theme-card text-t-secondary'}">得閒</button>
-                <button type="button" onclick="updateWeeklyTemplateDay(${d.wd}, 'PARTIAL')"
-                  class="px-2 py-1 rounded-lg text-[11px] font-bold tap-spring ${rule.status === 'PARTIAL' ? 'bg-amber-500 text-white' : 'theme-card text-t-secondary'}">部分</button>
-                <button type="button" onclick="updateWeeklyTemplateDay(${d.wd}, 'BUSY')"
-                  class="px-2 py-1 rounded-lg text-[11px] font-bold tap-spring ${rule.status === 'BUSY' ? 'bg-rose-600 text-white' : 'theme-card text-t-secondary'}">唔得</button>
+          <div class="p-3 rounded-2xl theme-subtle space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${isWeekend ? 'bg-rose-500/15 text-rose-500' : 'theme-input text-t-primary'}">
+                ${dayNames[dayIdx]}
+              </span>
+              <div class="flex flex-wrap items-center gap-1">
+                ${statusOptions.map(opt => {
+                  const isActive = (rule.status || 'NONE') === opt.key;
+                  return `
+                    <button type="button" onclick="setWeeklyTemplateStatus(${dayIdx}, '${opt.key}')"
+                      class="px-2 py-1 rounded-lg text-[11px] font-bold tap-spring ${
+                        isActive ? opt.activeClass : 'theme-card text-t-secondary hover:text-t-primary'
+                      }">
+                      ${opt.label}
+                    </button>
+                  `;
+                }).join('')}
               </div>
             </div>
             ${rule.status === 'PARTIAL' ? `
               <input type="text" value="${escapeHtml(rule.time_note || '')}"
-                oninput="updateWeeklyTemplateNote(${d.wd}, this.value)"
-                placeholder="輸入預設部分得閒時段（例如：18:30 後得閒）"
-                class="theme-card w-full px-3 py-1.5 rounded-xl border border-amber-400/50 outline-none text-xs text-t-primary" />
+                oninput="updateWeeklyTemplateNote(${dayIdx}, this.value)"
+                placeholder="輸入固定得閒時段（例如：19:00後、只限晚上得閒）"
+                class="theme-card w-full px-3 py-1.5 rounded-xl border border-amber-400/60 focus:border-amber-500 outline-none text-xs font-medium text-t-primary" />
             ` : ''}
           </div>
         `;
       }).join('');
     }
 
-    function updateWeeklyTemplateDay(wd, status) {
-      const prev = state.preferences.weeklyTemplate[wd] || { status: 'NONE', time_note: '' };
-      state.preferences.weeklyTemplate[wd] = {
+    function setWeeklyTemplateStatus(dayIdx, status) {
+      if (!state.preferences.weeklyTemplate) {
+        state.preferences.weeklyTemplate = getDefaultPreferences().weeklyTemplate;
+      }
+      const prev = state.preferences.weeklyTemplate[dayIdx] || { status: 'NONE', time_note: '' };
+      state.preferences.weeklyTemplate[dayIdx] = {
         status,
-        time_note: status === 'PARTIAL' ? prev.time_note : ''
+        time_note: status === 'PARTIAL' ? (prev.time_note || '') : ''
       };
       savePreferences();
       renderWeeklyTemplateEditor();
     }
 
-    function updateWeeklyTemplateNote(wd, note) {
-      if (!state.preferences.weeklyTemplate[wd]) {
-        state.preferences.weeklyTemplate[wd] = { status: 'PARTIAL', time_note: note };
-      } else {
-        state.preferences.weeklyTemplate[wd].time_note = note;
+    function updateWeeklyTemplateNote(dayIdx, val) {
+      if (!state.preferences.weeklyTemplate) {
+        state.preferences.weeklyTemplate = getDefaultPreferences().weeklyTemplate;
       }
+      if (!state.preferences.weeklyTemplate[dayIdx]) {
+        state.preferences.weeklyTemplate[dayIdx] = { status: 'PARTIAL', time_note: '' };
+      }
+      state.preferences.weeklyTemplate[dayIdx].time_note = val;
       savePreferences();
     }
 
-    function handleToggleSettingsRememberMe() {
-      const nextVal = !state.rememberMe;
-      if (nextVal && !state.sessionPassword) {
-        const saved = getSavedAuth();
-        if (saved && saved.password) {
-          state.sessionPassword = saved.password;
-        } else {
-          showToast('請在下次重新登入時開啟「記住登入狀態」以儲存密碼', 'info');
-          return;
-        }
-      }
-      state.rememberMe = nextVal;
-      persistAuthState(state.currentUser.username, state.sessionPassword, nextVal);
-      updateSettingsUI();
-      showToast(nextVal ? '已開啟「記住登入狀態」' : '已關閉「記住登入狀態」', 'info');
-    }
-
     async function handleToggleAutoAccept() {
-      const newVal = !state.currentUser.auto_accept;
-      state.currentUser.auto_accept = newVal;
+      if (!state.currentUser) return;
+      const prevVal = Boolean(state.currentUser.auto_accept);
+      const nextVal = !prevVal;
+
+      state.currentUser.auto_accept = nextVal;
       updateSettingsUI();
 
       try {
-        await callApi({
-          action: 'toggleAutoAccept',
+        const res = await callApi({
+          action: 'updateSettings',
           username: state.currentUser.username,
-          auto_accept: newVal
+          auto_accept: nextVal
         }, true);
+
+        if (res.user) state.currentUser = res.user;
+        persistCloudCacheLocal();
+        updateSettingsUI();
+        showToast(nextVal ? '已開啟自動接受活動邀請' : '已關閉自動接受活動邀請', 'success');
       } catch (e) {
-        state.currentUser.auto_accept = !newVal;
+        state.currentUser.auto_accept = prevVal;
         updateSettingsUI();
       }
     }
 
-    async function handleChangePassword() {
-      const oldPw = document.getElementById('input-old-pw').value;
-      const newPw = document.getElementById('input-new-pw').value;
+    function handleToggleSettingsRememberMe() {
+      if (!state.currentUser) return;
+      state.rememberMe = !state.rememberMe;
 
-      if (!oldPw || !newPw) {
-        showToast('請填寫舊密碼與新密碼', 'error');
+      if (state.rememberMe && !state.sessionPassword) {
+        state.rememberMe = false;
+        showToast('目前工作階段未有密碼記錄，請重新登入並開啟「記住登入狀態」', 'info');
+        updateSettingsUI();
+        return;
+      }
+
+      persistAuthState(state.currentUser.username, state.sessionPassword, state.rememberMe);
+      updateSettingsUI();
+      showToast(
+        state.rememberMe ? '已開啟「記住登入狀態」' : '已關閉「記住登入狀態」，下次需重新輸入密碼',
+        'info'
+      );
+    }
+
+    async function handleChangePassword() {
+      if (!state.currentUser) return;
+      const oldInput = document.getElementById('input-old-pw');
+      const newInput = document.getElementById('input-new-pw');
+      const oldPassword = oldInput ? oldInput.value : '';
+      const newPassword = newInput ? newInput.value : '';
+
+      if (!oldPassword || !newPassword) {
+        showToast('請同時輸入舊密碼與新密碼', 'error');
+        return;
+      }
+      if (newPassword.length < 4) {
+        showToast('新密碼長度請至少 4 個字元', 'error');
+        return;
+      }
+      if (oldPassword === newPassword) {
+        showToast('新密碼不能與舊密碼相同', 'error');
         return;
       }
 
@@ -3609,17 +4575,19 @@
         await callApi({
           action: 'changePassword',
           username: state.currentUser.username,
-          old_password: oldPw,
-          new_password: newPw
+          old_password: oldPassword,
+          new_password: newPassword
         }, true);
 
-        state.sessionPassword = newPw;
-        persistAuthState(state.currentUser.username, newPw, state.rememberMe);
-        document.getElementById('input-old-pw').value = '';
-        document.getElementById('input-new-pw').value = '';
-        showToast('密碼已成功更新！', 'success');
+        state.sessionPassword = newPassword;
+        if (state.rememberMe) {
+          persistAuthState(state.currentUser.username, newPassword, true);
+        }
+        oldInput.value = '';
+        newInput.value = '';
+        showToast('登入密碼已成功更新！', 'success');
       } catch (e) {
-        // 錯誤已顯示
+        // 錯誤已由 callApi 顯示
       }
     }
 
@@ -3630,99 +4598,97 @@
     async function executeForceClearCache(resetPrefs = false) {
       closeModal('modal-clear-cache');
 
-      localStorage.removeItem('meetup_cloud_cache');
-      state.events = [];
-      state.participants = [];
-      state.availability = [];
-      state.notifications = [];
-
-      if (resetPrefs) {
-        localStorage.removeItem('meetup_preferences');
-        localStorage.removeItem('meetup_theme');
-        localStorage.removeItem('meetup_font_scale');
-        localStorage.removeItem('meetup_event_reminders');
+      try {
+        localStorage.removeItem('meetup_cloud_cache');
         localStorage.removeItem('meetup_event_meta');
-        state.preferences = getDefaultPreferences();
-        state.eventReminders = {};
         state.eventMetaLocal = {};
-        state.fontScale = 100;
-        document.documentElement.style.fontSize = '100%';
-        applyThemeToDOM('light');
-        updateFontScaleUI();
-        updateSettingsUI();
-      }
 
-      showToast('已清除本機快取，正在從雲端強制重新載入...', 'info');
+        if (resetPrefs) {
+          localStorage.removeItem('meetup_preferences');
+          localStorage.removeItem('meetup_theme');
+          localStorage.removeItem('meetup_font_scale');
+          localStorage.removeItem('meetup_user_avatars');
+          state.preferences = getDefaultPreferences();
+          state.userAvatars = {};
+          state.fontScale = 100;
+          document.documentElement.style.fontSize = '100%';
+          applyThemeToDOM(state.preferences.theme);
+          updateFontScaleUI();
+          updateSettingsUI();
+          renderLoginUserGrid();
+        }
+      } catch (e) {}
+
+      showToast(resetPrefs ? '已清除快取並重置個人偏好，正在重新同步...' : '已清除本機快取，正在強制同步雲端...', 'info');
       await syncFromCloud(true);
     }
 
-    // ==================== 10. iOS Spring Modal 進退場、手勢控制與滾動防穿透 ====================
+    // ==================== 11. Apple 級彈窗開關、滾動防穿透與手勢控制 ====================
     function lockBodyScroll() {
       openModalCount++;
-      if (!isBodyLocked) {
-        lockedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-        document.body.style.position = 'fixed';
-        document.body.style.top = `-${lockedScrollY}px`;
-        document.body.style.left = '0';
-        document.body.style.right = '0';
-        document.body.style.width = '100%';
-        document.body.style.overflow = 'hidden';
-        isBodyLocked = true;
-      }
+      if (isBodyLocked) return;
+      lockedScrollY = window.scrollY || window.pageYOffset || 0;
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${lockedScrollY}px`;
+      document.body.style.left = '0';
+      document.body.style.right = '0';
+      document.body.style.width = '100%';
+      isBodyLocked = true;
     }
 
     function unlockBodyScroll() {
       openModalCount = Math.max(0, openModalCount - 1);
-      // 延遲至下一幀檢查，避免連續切換兩個彈窗時出現背景捲動閃爍
-      requestAnimationFrame(() => {
-        if (openModalCount === 0 && isBodyLocked) {
-          document.body.style.position = '';
-          document.body.style.top = '';
-          document.body.style.left = '';
-          document.body.style.right = '';
-          document.body.style.width = '';
-          document.body.style.overflow = '';
-          window.scrollTo(0, lockedScrollY);
-          isBodyLocked = false;
-        }
-      });
+      if (openModalCount > 0 || !isBodyLocked) return;
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.width = '';
+      window.scrollTo(0, lockedScrollY);
+      isBodyLocked = false;
     }
 
-    function openModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      if (el.dataset.modalActive !== 'true') {
-        el.dataset.modalActive = 'true';
-        lockBodyScroll();
-      }
-      el.classList.remove('hidden');
-      el.classList.add('flex');
-      lucide.createIcons();
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          el.classList.add('is-open');
-        });
-      });
-    }
+    function openModal(modalId) {
+      const backdrop = document.getElementById(modalId);
+      if (!backdrop) return;
+      if (!backdrop.classList.contains('hidden') && backdrop.classList.contains('is-open')) return;
 
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      if (el.dataset.modalActive === 'true') {
-        el.dataset.modalActive = 'false';
-        unlockBodyScroll();
-      }
-      el.classList.remove('is-open');
-      const panel = el.querySelector('.ios-modal-panel');
+      lockBodyScroll();
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+      const panel = backdrop.querySelector('.ios-modal-panel');
       if (panel) {
         panel.style.transform = '';
+        panel.style.transition = '';
       }
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          backdrop.classList.add('is-open');
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function closeModal(modalId) {
+      const backdrop = document.getElementById(modalId);
+      if (!backdrop || backdrop.classList.contains('hidden')) return;
+
+      backdrop.classList.remove('is-open');
+      const panel = backdrop.querySelector('.ios-modal-panel');
+      if (panel) {
+        panel.style.transform = '';
+        panel.style.transition = '';
+      }
+
       setTimeout(() => {
-        if (!el.classList.contains('is-open')) {
-          el.classList.add('hidden');
-          el.classList.remove('flex');
+        if (!backdrop.classList.contains('is-open')) {
+          backdrop.classList.add('hidden');
+          backdrop.classList.remove('flex');
+          unlockBodyScroll();
         }
-      }, 390);
+      }, 360);
     }
 
     function handleBackdropClick(event, modalId) {
@@ -3731,43 +4697,39 @@
       }
     }
 
-    function initKeyboardShortcuts() {
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          const openModals = document.querySelectorAll('.ios-modal-backdrop.is-open');
-          if (openModals.length > 0) {
-            const topModal = openModals[openModals.length - 1];
-            closeModal(topModal.id);
-          }
-        }
-      });
-    }
-
+    // 手機版 Bottom Sheet 下拉手勢關閉
     function initModalSwipeGestures() {
-      document.querySelectorAll('.ios-modal-backdrop').forEach(backdrop => {
+      const modals = document.querySelectorAll('.ios-modal-backdrop');
+      modals.forEach(backdrop => {
         const panel = backdrop.querySelector('.ios-modal-panel');
         if (!panel) return;
 
         let startY = 0;
-        let currentY = 0;
+        let currentDeltaY = 0;
         let isDragging = false;
 
         panel.addEventListener('touchstart', (e) => {
           if (window.innerWidth >= 640) return;
-          const scrollable = panel.querySelector('.modal-scroll-area');
-          if (scrollable && scrollable.scrollTop > 0 && scrollable.contains(e.target)) return;
+          const scrollArea = panel.querySelector('.modal-scroll-area');
+          const scrollTarget = e.target.closest('.modal-scroll-area');
+          if (scrollTarget && scrollTarget.scrollTop > 0) return;
+          if (!scrollTarget && scrollArea && scrollArea.scrollTop > 0) return;
+
           startY = e.touches[0].clientY;
-          currentY = startY;
+          currentDeltaY = 0;
           isDragging = true;
           panel.style.transition = 'none';
         }, { passive: true });
 
         panel.addEventListener('touchmove', (e) => {
           if (!isDragging) return;
-          currentY = e.touches[0].clientY;
-          const deltaY = currentY - startY;
-          if (deltaY > 0) {
-            panel.style.transform = `translateY(${deltaY}px)`;
+          const delta = e.touches[0].clientY - startY;
+          if (delta > 0) {
+            currentDeltaY = delta;
+            panel.style.transform = `translateY(${delta}px)`;
+          } else {
+            currentDeltaY = 0;
+            panel.style.transform = '';
           }
         }, { passive: true });
 
@@ -3775,17 +4737,95 @@
           if (!isDragging) return;
           isDragging = false;
           panel.style.transition = '';
-          const deltaY = currentY - startY;
-          if (deltaY > 95) {
+          if (currentDeltaY > 95) {
             closeModal(backdrop.id);
           } else {
             panel.style.transform = '';
           }
+          currentDeltaY = 0;
         });
       });
     }
 
-    // ==================== 通用工具函式（剪貼簿、日期與跳脫） ====================
+    // 鍵盤快捷鍵（ESC 關閉最上層彈窗）
+    function initKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const openModals = Array.from(document.querySelectorAll('.ios-modal-backdrop.is-open'));
+          if (openModals.length > 0) {
+            closeModal(openModals[openModals.length - 1].id);
+          }
+        }
+      });
+    }
+
+    // ==================== 12. 通用工具函式 (Utilities) ====================
+    function formatDateYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDatesBetween(startStr, endStr) {
+      const dates = [];
+      if (!startStr || !endStr) return dates;
+      const curr = new Date(startStr + 'T00:00:00');
+      const end = new Date(endStr + 'T00:00:00');
+      let guard = 0;
+      while (curr <= end && guard < 400) {
+        dates.push(formatDateYMD(curr));
+        curr.setDate(curr.getDate() + 1);
+        guard++;
+      }
+      return dates;
+    }
+
+    function getMonthsBetween(startStr, endStr) {
+      const months = [];
+      if (!startStr || !endStr) return months;
+      const [sy, sm] = startStr.split('-').map(Number);
+      const [ey, em] = endStr.split('-').map(Number);
+      let y = sy;
+      let m = sm;
+      let guard = 0;
+      while ((y < ey || (y === ey && m <= em)) && guard < 36) {
+        months.push(`${y}-${String(m).padStart(2, '0')}`);
+        m++;
+        if (m > 12) {
+          m = 1;
+          y++;
+        }
+        guard++;
+      }
+      return months;
+    }
+
+    function formatTimeAgo(isoStr) {
+      if (!isoStr) return '';
+      const time = new Date(isoStr).getTime();
+      if (Number.isNaN(time)) return '';
+      const diffSec = Math.max(0, Math.floor((Date.now() - time) / 1000));
+      if (diffSec < 60) return '剛剛';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin} 分鐘前`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr} 小時前`;
+      const diffDay = Math.floor(diffHr / 24);
+      if (diffDay < 30) return `${diffDay} 天前`;
+      const d = new Date(time);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function copyTextToClipboard(text) {
       return new Promise((resolve, reject) => {
         try {
@@ -3795,67 +4835,17 @@
           textarea.style.position = 'fixed';
           textarea.style.top = '-9999px';
           textarea.style.left = '-9999px';
-          textarea.style.opacity = '0';
           document.body.appendChild(textarea);
           textarea.focus();
           textarea.select();
-          textarea.setSelectionRange(0, textarea.value.length);
           const ok = document.execCommand('copy');
           document.body.removeChild(textarea);
-          if (ok) {
-            resolve(true);
-            return;
-          }
-        } catch (e) {}
-
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => resolve(true)).catch(reject);
-        } else {
-          reject(new Error('無法存取剪貼簿'));
+          if (ok) resolve();
+          else reject(new Error('execCommand copy failed'));
+        } catch (err) {
+          reject(err);
         }
       });
-    }
-
-    function formatDateYMD(dateObj) {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    function getDatesBetween(startStr, endStr) {
-      const list = [];
-      let curr = new Date(startStr + 'T00:00:00');
-      const end = new Date(endStr + 'T00:00:00');
-      while (curr <= end) {
-        list.push(formatDateYMD(curr));
-        curr.setDate(curr.getDate() + 1);
-      }
-      return list;
-    }
-
-    function getMonthsBetween(startStr, endStr) {
-      const set = new Set();
-      getDatesBetween(startStr, endStr).forEach(d => set.add(d.slice(0, 7)));
-      return Array.from(set);
-    }
-
-    function formatTimeAgo(isoStr) {
-      if (!isoStr) return '';
-      const diffSec = Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000);
-      if (diffSec < 60) return '剛剛';
-      if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分鐘前`;
-      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小時前`;
-      return `${Math.floor(diffSec / 86400)} 天前`;
-    }
-
-    function escapeHtml(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
     }
   </script>
 </body>
